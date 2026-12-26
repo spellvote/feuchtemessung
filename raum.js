@@ -30,8 +30,8 @@ function zeige(el,punkte,bilder){
   const viele=bilder.length>1;
   blick.bild%=bilder.length;
   el.innerHTML=`<p class="stand"></p>`+(viele?`<div class="reihe"><button id="lauf"></button></div>`:'')
-    +`<label for="dreh">Drehen</label><input type="range" id="dreh" min="-180" max="180" step="5" value="${blick.dreh}">
-    <label for="kipp">Von oben ansehen</label><input type="range" id="kipp" min="20" max="90" step="5" value="${blick.kipp}">
+    +`<div class="regler"><div><label for="dreh">Drehen</label><input type="range" id="dreh" min="-180" max="180" step="5" value="${blick.dreh}"></div>
+    <div>    <label for="kipp">Von oben ansehen</label><input type="range" id="kipp" min="20" max="90" step="5" value="${blick.kipp}"></div></div>
     <svg class="raum" viewBox="130 0 420 460" role="img" aria-label="3D-Modell von Büro und Gästezimmer"></svg>`;
   const svg=el.querySelector('svg'), dreh=el.querySelector('#dreh'), kipp=el.querySelector('#kipp'), teile=stuecke(punkte);
   const male=()=>{
