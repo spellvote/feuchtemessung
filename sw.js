@@ -1,5 +1,5 @@
 // Offline: erst Netz (neue Fassung), sonst Zwischenspeicher.
-const C='feuchte-20', D=['./','index.html','stil.css','app.js','kern.js','raum.js','grundriss.js','manifest.webmanifest','icon.png'];
+const C='feuchte-21', D=['./','index.html','stil.css','app.js','kern.js','raum.js','grundriss.js','manifest.webmanifest','icon.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(D.map(u=>new Request(u,{cache:'reload'}))))));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(n=>Promise.all(n.filter(x=>x.startsWith('feuchte-')&&x!==C).map(x=>caches.delete(x))))));
 self.addEventListener('fetch',e=>{

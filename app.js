@@ -216,15 +216,15 @@ function auswerten(){
     <div class="zwei"><div class="karte"><div class="reihe hoehen">${K.HOEHEN.map(x=>`<button data-h="${x}" aria-pressed="${x===h}">${x} cm</button>`).join('')}</div>${planSvg(marke)}</div>
     <div><div class="karte">${wandschnitt(r)}</div><div class="karte">${summe}</div>
     <div class="karte"><h2>Alle Punkte über die Zeit</h2>${nachher?kurven(mittel,runden,'Mittlere Änderung gegenüber vor der Sperre (unter 0 = gesunken)'):'<p>Erscheint nach der ersten Messung nach der Sperre.</p>'}</div></div></div>
-    <div class="karte"><h2>3D-Ansicht der Räume</h2><div id="raum"></div><p class="leise">Schematisch, Maße geschätzt. Grau = nicht gemessen. Wände, durch die man von außen schaut, sind durchsichtig. ${grenzText()}</p></div>
+    <div class="karte"><h2>3D-Ansicht der Räume</h2><div id="raum"></div><p class="leise">Schematisch: Raumhöhe 2 m, Länge und Breite geschätzt. Ab der ersten Messung nach der Sperre läuft der Verlauf von selbst durch. Grau = nicht gemessen. Wände, durch die man von außen schaut, sind durchsichtig. ${grenzText()}</p></div>
     <div class="karte scroll"><h2>Tabelle ${name(r)}</h2>${tabelle}<div class="reihe"><button id="druck">Drucken</button></div></div>`;
   $('#r').onchange=e=>{wahl.runde=e.target.value;zeichne();};
   main.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{wahl.hoehe=Number(b.dataset.h);zeichne();});
   $('#druck').onclick=()=>print();
-  Raum.zeige($('#raum'),PLAN.punkte,(p,j,vorher)=>{
-    const k=K.key(p,K.HOEHEN[j]), v=vorher?K.ausgangswert(stand,k):r.werte[k];
-    return !stand.aus[k]&&typeof v==='number'?farbe(v):null;
-  },vergleich);
+  Raum.zeige($('#raum'),PLAN.punkte,K.ablauf(stand).map(b=>({
+    name:b.datum?deDatum(b.datum):'Vor der Sperre',
+    farbe:(p,j)=>{const k=K.key(p,K.HOEHEN[j]),v=b.werte[k];return !stand.aus[k]&&typeof v==='number'?farbe(v):null;}
+  })));
   $('#wand').onchange=e=>{wahl.wand=Number(e.target.value);if(wahl.wand)wahl.punkt=wahl.wand;zeichne();};
   beiPunkt(n=>{wahl.punkt=wahl.wand=n;zeichne();});
 }

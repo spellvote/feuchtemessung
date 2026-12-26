@@ -149,6 +149,13 @@ function zusammen(stand,neu){
   s.runden=sortiert(s.runden);
   return {stand:s,konflikte,neueRunden,ergaenzt};
 }
-const K={GRENZEN,grenzen,status,PUNKTE,HOEHEN,key,alleKeys,fmt,neuerStand,parseZahl,ausDiktat,stempel,sortiert,istVorher,ausgangswert,veraenderung,mittelAenderung,mittelWert,wandwert,vorherigerWert,auffaellig,fehlend,zuCsv,ausCsv,zusammen};
+// Bilderfolge für die 3D-Ansicht: Mittel vor der Sperre (datum null), dann jede Runde danach.
+function ablauf(s){
+  const vorher={};
+  alleKeys().forEach(k=>{const v=ausgangswert(s,k);if(v!==null) vorher[k]=v;});
+  const nachher=sortiert(s.runden).filter(r=>!istVorher(s,r)).map(r=>({datum:r.datum,werte:r.werte}));
+  return s.runden.some(r=>istVorher(s,r))?[{datum:null,werte:vorher},...nachher]:nachher;
+}
+const K={ablauf,GRENZEN,grenzen,status,PUNKTE,HOEHEN,key,alleKeys,fmt,neuerStand,parseZahl,ausDiktat,stempel,sortiert,istVorher,ausgangswert,veraenderung,mittelAenderung,mittelWert,wandwert,vorherigerWert,auffaellig,fehlend,zuCsv,ausCsv,zusammen};
 if(typeof module!=='undefined') module.exports=K; else window.K=K;
 })();

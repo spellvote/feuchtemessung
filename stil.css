@@ -41,3 +41,4 @@ select{max-width:100%}
 .reihe.hoehen{flex-wrap:nowrap;gap:4px}.reihe.hoehen>*{min-width:0;padding:0;font-size:16px}
 svg.raum{width:100%;height:auto;touch-action:pan-y;cursor:grab}
 #raum input[type=range]{width:100%}
+#raum .stand{font-weight:700;font-size:20px}
