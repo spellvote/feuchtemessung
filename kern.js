@@ -9,7 +9,11 @@ const alleKeys=()=>{const a=[];for(let p=1;p<=PUNKTE;p++)for(const h of HOEHEN)a
 const zahl=v=>typeof v==='number';
 const rund=n=>Math.round(n*10)/10;
 const fmt=n=>n.toFixed(1).replace('.',',');
-const neuerStand=()=>({runden:[],aus:{'3-50':true,'3-150':true,'16-50':true},einst:{gleich:5,sprung:10,injektion:'2026-12-28'}});
+// Grenzbereiche laut Anleitung WM700B, Kapitel 7: [trocken unter, nass über]
+const GRENZEN={zement:{name:'Zement',trocken:25,nass:50},gips:{name:'Gips',trocken:30,nass:60},holz:{name:'Holz',trocken:50,nass:80}};
+const grenzen=s=>GRENZEN[s.einst.material]||GRENZEN.zement;
+const status=(s,v)=>{const g=grenzen(s);return v<g.trocken?'trocken':v>g.nass?'nass':'risiko';};
+const neuerStand=()=>({runden:[],aus:{'3-50':true,'3-150':true,'16-50':true},einst:{material:'zement',gleich:5,sprung:10,injektion:'2026-12-28'}});
 
 function parseZahl(s){
   const t=String(s).trim();
@@ -141,6 +145,6 @@ function zusammen(stand,neu){
   s.runden=sortiert(s.runden);
   return {stand:s,konflikte,neueRunden,ergaenzt};
 }
-const K={PUNKTE,HOEHEN,key,alleKeys,fmt,neuerStand,parseZahl,stempel,sortiert,istVorher,ausgangswert,veraenderung,mittelAenderung,mittelWert,wandwert,vorherigerWert,auffaellig,fehlend,zuCsv,ausCsv,zusammen};
+const K={GRENZEN,grenzen,status,PUNKTE,HOEHEN,key,alleKeys,fmt,neuerStand,parseZahl,stempel,sortiert,istVorher,ausgangswert,veraenderung,mittelAenderung,mittelWert,wandwert,vorherigerWert,auffaellig,fehlend,zuCsv,ausCsv,zusammen};
 if(typeof module!=='undefined') module.exports=K; else window.K=K;
 })();

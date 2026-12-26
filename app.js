@@ -111,8 +111,9 @@ function fertig(r){
 }
 
 /* Auswertung */
-// Farbe nur zur Orientierung nach der Höhe der Anzeige, keine Einstufung trocken/nass.
-const farbe=v=>v>=60?'#d97736':v>=40?'#d8b341':'#67a488';
+// Farbe nach den Grenzbereichen aus der Geräteanleitung.
+const farbe=v=>({trocken:'#4caf50',risiko:'#f2c230',nass:'#e0483a'})[K.status(stand,v)];
+const grenzText=()=>{const g=K.grenzen(stand);return `Laut Geräteanleitung für ${g.name}: grün = trocken (unter ${g.trocken}), gelb = Risiko (${g.trocken}–${g.nass}), rot = nass (über ${g.nass}).`;};
 const balken=(titel,unter,wert)=>`<h2>${titel}</h2><p class="leise">${unter}</p>`+[...K.HOEHEN].reverse().map(h=>{
   const w=wert(h);
   return `<div class="balken"><span>${h} cm</span><span class="spur">${w.v===null?'':`<i style="width:${Math.max(0,Math.min(w.v,100))}%;background:${farbe(w.v)}"></i>`}</span><span>${w.text}</span></div>`;
@@ -138,11 +139,13 @@ function kurven(reihen,runden,einheit){
   s+=`<text x="${l}" y="${h-12}" font-size="16">${deDatum(runden[0].datum)}</text><text x="${w-10}" y="${h-12}" text-anchor="end" font-size="16">${deDatum(runden[runden.length-1].datum)}</text>`;
   return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${einheit}">${s}</svg><p><small>${einheit}. Linien: ${reihen.map((r,n)=>r.name+' '+['durchgezogen','gestrichelt','gepunktet','Strich-Punkt'][n]).join(', ')}.</small></p>`;
 }
-// Kellerwand im Schnitt, je Messhöhe von Grün (20 und weniger) bis Rot (80 und mehr).
+// Kellerwand im Schnitt, je Messhöhe nach trocken / Risiko / nass gefärbt.
 function wandschnitt(r){
   const p=wahl.wand, innen=[9,10,11,19].includes(p), H=K.HOEHEN;
   const w=H.map(h=>K.wandwert(stand,r,p,h));
-  const ton=v=>v===null?'#999':`hsl(${Math.round(120*(1-Math.max(0,Math.min(1,(v-20)/60))))},65%,55%)`;
+  // Durchschnitt wird gerundet angezeigt, also auch gerundet eingestuft.
+  if(!p) w.forEach(x=>{if(x.v!==null) x.v=Math.round(x.v);});
+  const ton=v=>v===null?'#999':farbe(v);
   const y=cm=>350-cm*1.8, text=(x,yy,t,g=17,mehr='')=>`<text x="${x}" y="${yy}" font-size="${g}" ${mehr}>${t}</text>`;
   let o=text(0,32,'Keller innen')+text(300,32,innen?'Innenraum':'Außenbereich');
   if(!innen) o+=`<rect x="290" y="${y(120)}" width="140" height="${350-y(120)}" fill="#66523a"/>`+text(300,y(120)-8,'Erdreichhöhe',16)+text(322,y(60),'Erdreich',20,'style="fill:#fff"');
@@ -154,6 +157,7 @@ function wandschnitt(r){
   H.forEach((h,j)=>{
     const x=w[j], yy=y(h);
     o+=text(0,yy+6,h+' cm')+text(75,yy-7,x.v===null?'–':p?K.fmt(x.v):Math.round(x.v),20,'font-weight="700"')
+      +(x.v===null?'':text(136,yy-7,K.status(stand,x.v).toUpperCase(),13,'font-weight="700"'))
       +`<line x1="75" x2="206" y1="${yy}" y2="${yy}" stroke="${ton(x.v)}" stroke-width="2" stroke-dasharray="6 5"/><circle cx="210" cy="${yy}" r="9" fill="${ton(x.v)}" stroke="#222" stroke-width="2"/>`;
     if(x.diff!==null) o+=text(75,yy+18,(x.alt===null?'':'vorher '+K.fmt(x.alt)+' ')+{gesunken:'↓ ',gleich:'= ',gestiegen:'↑ '}[x.klasse]+(x.diff>0?'+':'')+K.fmt(x.diff),14,`style="fill:var(--${{gesunken:'ab',gleich:'leise',gestiegen:'auf'}[x.klasse]})" font-weight="700"`);
   });
@@ -161,7 +165,7 @@ function wandschnitt(r){
   const gegen=(w.find(x=>x.gegen)||{}).gegen;
   return `<h2>Feuchte an der Wand</h2><label for="wand">Messpunkt</label><select id="wand"><option value="0">Durchschnitt aller Punkte</option>${PLAN.punkte.map((_,i)=>`<option value="${i+1}" ${p===i+1?'selected':''}>Punkt ${i+1}${[9,10,11,19].includes(i+1)?' (Innenwand)':''}</option>`).join('')}</select>
     <svg class="wand" viewBox="0 0 430 382" role="img" aria-label="Wandschnitt: ${H.map((h,j)=>h+' cm '+(w[j].v===null?'kein Wert':K.fmt(w[j].v))+(w[j].klasse?' '+w[j].klasse:'')).join(', ')}">${o}</svg>
-    <p class="leise">${gegen?'Die Pfeile vergleichen mit: '+(gegen==='letzte Messung'?'der letzten Messung':'den Werten vor der Sperre')+'.':'Noch keine frühere Messung zum Vergleichen.'} Grün = niedriger, Rot = hoher Gerätewert. Grau = nicht gemessen. Blau gestrichelt = Sperre, violett = UV-Linie.</p>`;
+    <p class="leise">${gegen?'Die Pfeile vergleichen mit: '+(gegen==='letzte Messung'?'der letzten Messung':'den Werten vor der Sperre')+'.':'Noch keine frühere Messung zum Vergleichen.'} ${grenzText()} Richtwerte, kein Gutachten. Grau = nicht gemessen. Blau gestrichelt = Sperre, violett = UV-Linie.</p>`;
 }
 function auswerten(){
   const runden=K.sortiert(stand.runden);
@@ -184,7 +188,7 @@ function auswerten(){
   const nachher=runden.some(x=>!K.istVorher(stand,x))&&runden.some(x=>K.istVorher(stand,x));
   const mittel=K.HOEHEN.map(x=>({name:x+' cm',werte:runden.map(q=>{const m=K.mittelAenderung(stand,q,x);return m?m.mittel:null;})}));
   const p=wahl.punkt;
-  const gesamt=balken('Durchschnittliche Messwerte nach Wandhöhe','Alle Punkte, Geräteanzeige, gerundet',x=>{const m=K.mittelWert(stand,r,x);return m?{v:m.mittel,text:Math.round(m.mittel)}:{v:null,text:'–'};});
+  const gesamt=balken('Durchschnittliche Messwerte nach Wandhöhe','Alle Punkte, gerundet. '+grenzText(),x=>{const m=K.mittelWert(stand,r,x);return m?{v:Math.round(m.mittel),text:Math.round(m.mittel)}:{v:null,text:'–'};});
   const einzel=balken('Punkt '+p,'Geräteanzeige. Anderen Punkt im Plan antippen.',x=>{const k=K.key(p,x),v=r.werte[k];return !stand.aus[k]&&typeof v==='number'?{v,text:K.fmt(v)}:{v:null,text:'–'};});
   const tabelle=`<table><tr><th>Punkt</th>${K.HOEHEN.map(x=>`<th>${x} cm</th>`).join('')}</tr>${PLAN.punkte.map((_,i)=>`<tr><td>${i+1}</td>${K.HOEHEN.map(x=>{const k=K.key(i+1,x);if(stand.aus[k])return '<td>–</td>';const a=K.veraenderung(stand,r,k),z=vergleich&&a;return `<td class="${z?a.klasse:''}">${zeigeWert(r.werte[k])}${z?' '+{gesunken:'↓',gleich:'=',gestiegen:'↑'}[a.klasse]:''}</td>`;}).join('')}</tr>`).join('')}</table>`;
   main.innerHTML=`<label for="r">Runde</label><select id="r">${runden.map(x=>`<option value="${K.stempel(x)}" ${x===r?'selected':''}>${name(x)}</option>`).join('')}</select>
@@ -243,11 +247,13 @@ function daten(){
 function einst(){
   const e=stand.einst;
   main.innerHTML=`<div class="karte"><h1>Einstellungen</h1>
+    <label for="material">Material der Messwand (für die Farben)</label><select id="material">${Object.entries(K.GRENZEN).map(([k,g])=>`<option value="${k}" ${g===K.grenzen(stand)?'selected':''}>${g.name}</option>`).join('')}</select>
     <label for="injektion">Tag der Horizontalsperre</label><input id="injektion" type="date" value="${e.injektion}">
     <label for="gleich">„Etwa gleich“ bis (Punkte)</label><input id="gleich" inputmode="decimal" value="${e.gleich}">
     <label for="sprung">Hinweis bei Sprung über (Punkte)</label><input id="sprung" inputmode="decimal" value="${e.sprung}">
     <h2>Messbare Felder</h2><p>Haken weg = wird nicht gemessen (Fenster, Heizung, Möbel). Alte Werte bleiben gespeichert.</p>
     <table><tr><th>Punkt</th>${K.HOEHEN.map(h=>`<th>${h} cm</th>`).join('')}</tr>${PLAN.punkte.map((_,i)=>`<tr><td>${i+1}</td>${K.HOEHEN.map(h=>`<td><input type="checkbox" class="check" data-k="${K.key(i+1,h)}" aria-label="Punkt ${i+1}, ${h} cm" ${stand.aus[K.key(i+1,h)]?'':'checked'}></td>`).join('')}</tr>`).join('')}</table></div>`;
+  $('#material').onchange=x=>{e.material=x.target.value;sichern();};
   $('#injektion').onchange=x=>{if(x.target.value){e.injektion=x.target.value;sichern();}};
   for(const id of ['gleich','sprung']) $('#'+id).onchange=x=>{const z=K.parseZahl(x.target.value);if(z.ok&&z.wert!==null){e[id]=z.wert;sichern();}else x.target.value=e[id];};
   main.querySelectorAll('[data-k]').forEach(c=>c.onchange=()=>{if(c.checked)delete stand.aus[c.dataset.k];else stand.aus[c.dataset.k]=true;sichern();});
