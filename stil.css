@@ -10,8 +10,8 @@ button{cursor:pointer}
 button.haupt,button[aria-pressed=true],nav button[aria-current=page]{border:3px solid var(--blau);font-weight:600}
 input{width:100%}
 /* iPhone: Datum und Uhrzeit sonst schmaler/breiter und mittig */
-input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;height:52px;line-height:1.4;text-align:left}
-input::-webkit-date-and-time-value{text-align:left;margin:0;min-height:1.4em}
+input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;display:flex;align-items:center;justify-content:center;min-width:0;max-width:100%;height:52px;padding-top:0;padding-bottom:0;text-align:center}
+input::-webkit-date-and-time-value{text-align:center;margin:0 auto;min-height:1.4em;line-height:1.4}
 h1{font-size:28px;margin:10px 0}h2{font-size:21px;margin:22px 0 8px}
 label{display:block;margin:10px 0 2px}
 .karte{background:var(--karte);border-radius:14px;padding:14px;margin-bottom:12px}
