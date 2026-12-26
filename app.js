@@ -190,7 +190,7 @@ function auswerten(){
   const tabelle=`<table><tr><th>Punkt</th>${K.HOEHEN.map(x=>`<th>${x} cm</th>`).join('')}</tr>${PLAN.punkte.map((_,i)=>`<tr><td>${i+1}</td>${K.HOEHEN.map(x=>{const k=K.key(i+1,x);if(stand.aus[k])return '<td>–</td>';const a=K.veraenderung(stand,r,k),z=vergleich&&a;return `<td class="${z?a.klasse:''}">${zeigeWert(r.werte[k])}${z?' '+{gesunken:'↓',gleich:'=',gestiegen:'↑'}[a.klasse]:''}</td>`;}).join('')}</tr>`).join('')}</table>`;
   main.innerHTML=`<label for="r">Runde</label><select id="r">${runden.map(x=>`<option value="${K.stempel(x)}" ${x===r?'selected':''}>${name(x)}</option>`).join('')}</select>
     <p>Raum: ${esc(r.temp||'–')} °C, Luftfeuchte ${esc(r.rf||'–')} %, Modus: ${esc(r.modus||'–')}</p>
-    <div class="zwei"><div class="karte"><div class="reihe">${K.HOEHEN.map(x=>`<button data-h="${x}" aria-pressed="${x===h}">${x} cm</button>`).join('')}</div>${planSvg(marke)}</div>
+    <div class="zwei"><div class="karte"><div class="reihe hoehen">${K.HOEHEN.map(x=>`<button data-h="${x}" aria-pressed="${x===h}">${x} cm</button>`).join('')}</div>${planSvg(marke)}</div>
     <div><div class="karte">${wandschnitt(r)}</div><div class="karte">${summe}</div>
     <div class="karte"><h2>Alle Punkte über die Zeit</h2>${nachher?kurven(mittel,runden,'Mittlere Änderung gegenüber vor der Sperre (unter 0 = gesunken)'):'<p>Erscheint nach der ersten Messung nach der Sperre.</p>'}</div></div></div>
     <div class="karte scroll"><h2>Tabelle ${name(r)}</h2>${tabelle}<div class="reihe"><button id="druck">Drucken</button></div></div>`;
