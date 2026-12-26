@@ -53,13 +53,27 @@ function messen(){
   }).join('');
   main.innerHTML=`<div class="zwei"><div class="karte"><div>Runde ${name(r)}</div><h1>Messpunkt ${punkt} <small>von ${K.PUNKTE}</small></h1>
     <div class="reihe"><button id="diktat" aria-pressed="${diktat}">🎤 Diktieren: ${diktat?'an':'aus'}</button></div>
-    ${diktat?'<p class="leise">Feld antippen, dann das Mikrofon auf der Tastatur. Wert danach ansehen.</p>':''}${felder}
+    ${diktat?'<p class="leise">Feld antippen, dann das Mikrofon auf der Tastatur. Die App springt von selbst weiter. Werte kurz ansehen.</p>':''}${felder}
     <div class="reihe"><button id="zurueck">Zurück</button><button id="weiter" class="haupt">${punkt===K.PUNKTE?'Fertig':'Weiter'}</button></div></div>
     <div class="karte">${planSvg(p=>({farbe:p===punkt?'var(--auf)':'var(--karte)'}),true)}<div class="reihe"><button id="ende">Zur Rundenliste</button></div></div></div>`;
   $('#diktat').onclick=()=>{stand.einst.diktieren=!diktat;sichern();zeichne();};
   // Beim Diktieren den alten Inhalt markieren, damit nichts angehängt wird.
   if(diktat) main.querySelectorAll('input[data-k]').forEach(i=>i.onfocus=()=>i.select());
+  // Nach dem Diktieren ins nächste Feld, sobald kurz nichts mehr kommt.
+  // Ganze Zahlen warten länger, weil das Komma noch folgen kann.
+  let warten;
+  const weiterSpringen=i=>{
+    clearTimeout(warten);
+    const e=lesen(i.value);
+    if(!diktat||!e.ok||e.wert===null||e.wert>100) return;
+    warten=setTimeout(()=>{
+      if(document.activeElement!==i) return;
+      const felder=[...main.querySelectorAll('input[data-k]')], n=felder[felder.indexOf(i)+1];
+      if(n) n.focus(); else i.blur();
+    },/[.,]\d/.test(K.ausDiktat(i.value))?1200:2500);
+  };
   main.querySelectorAll('input[data-k]').forEach(i=>i.oninput=()=>{
+    weiterSpringen(i);
     const e=lesen(i.value), k=i.dataset.k, hin=$('#h'+k.split('-')[1]);
     if(!e.ok){delete r.werte[k];hin.textContent='Keine gültige Zahl – nicht gespeichert';}
     else{ if(e.wert===null) delete r.werte[k]; else r.werte[k]=e.wert; hin.textContent=''; }
