@@ -3,6 +3,8 @@
 (function(){
 const PUNKTE=19, HOEHEN=[20,30,50,120,150];
 const KOPF=['Datum','Uhrzeit','Raumtemperatur','Luftfeuchte','Messgerät','Messmodus','Messpunkt','20 cm','30 cm','50 cm','120 cm','150 cm','Bemerkung'];
+// Angaben zur Horizontalsperre für den Bericht.
+const SPERRE=[['firma','Firma'],['mittel','Injektionsmittel'],['liter','Verbrauchte Liter'],['abstand','Lochabstand'],['garantie','Garantie'],['notiz','Sonstiges']];
 // Wörter zum Antippen; alles andere in der Bemerkung ist freier Text.
 const UMSTAENDE=['Heizung an','Regen','Schnee','Frost','Tauwetter','Hitze','viel gelüftet','Wäsche im Raum','Putz blüht','Schimmel oder Geruch'];
 function bemerkungTeile(b){
@@ -92,6 +94,7 @@ function zuCsv(s){
   for(const r of sortiert(s.runden))
     for(let p=1;p<=PUNKTE;p++)
       z.push([...FELDER.map(f=>String(r[f]??'')),String(p),...HOEHEN.map(h=>{const v=r.werte[key(p,h)];return zahl(v)?String(v).replace('.',','):v||'';}),String(r.bemerkung||'')]);
+  SPERRE.forEach(([k])=>{const v=(s.einst.sperre||{})[k];if(v) z.push(['#sperre',k,v]);});
   z.push(['#aus',Object.keys(s.aus).filter(k=>s.aus[k]).join(',')]);
   return '\ufeff'+z.map(x=>x.map(zelle).join(';')).join('\r\n')+'\r\n';
 }
@@ -116,13 +119,14 @@ function datum(t){
 function ausCsv(text){
   const zeilen=zerlegen(String(text).replace(/^\ufeff/,''));
   if(!zeilen.length||zeilen[0][0]!=='Datum'||zeilen[0][6]!=='Messpunkt') throw new Error('Das ist keine Datei aus der Feuchtemessung.');
-  const runden=new Map(), aus={};
+  const runden=new Map(), aus={}, sperre={};
   // Spalten nach Überschrift suchen: ältere Dateien haben noch keine 30 cm.
   const spalte=HOEHEN.map(h=>zeilen[0].indexOf(h+' cm'));
   const bem=zeilen[0].indexOf('Bemerkung');
   zeilen.slice(1).forEach((z,i)=>{
     const fehler=t=>{throw new Error('Zeile '+(i+2)+': '+t);};
     if(z[0]==='#aus'){(z[1]||'').split(',').filter(k=>alleKeys().includes(k)).forEach(k=>aus[k]=true);return;}
+    if(z[0]==='#sperre'){if(SPERRE.some(([k])=>k===z[1])&&z[2]) sperre[z[1]]=z[2];return;}
     if(z.every(c=>c==='')) return;
     const kopf={};FELDER.forEach((f,n)=>kopf[f]=z[n]||'');
     kopf.datum=datum(kopf.datum)||fehler('Datum unlesbar');
@@ -140,7 +144,7 @@ function ausCsv(text){
       if(e.wert!==null) runden.get(id).werte[key(p,h)]=e.wert;
     });
   });
-  return {runden:sortiert([...runden.values()]),aus};
+  return {runden:sortiert([...runden.values()]),aus,sperre};
 }
 function zusammen(stand,neu){
   const s=JSON.parse(JSON.stringify(stand)), konflikte=[];
@@ -157,6 +161,10 @@ function zusammen(stand,neu){
       else if(da.werte[k]!==v) konflikte.push({datum:r.datum,zeit:r.zeit,key:k,hier:da.werte[k],datei:v});
     }
   }
+  for(const [k,v] of Object.entries(neu.sperre||{})){
+    s.einst.sperre=s.einst.sperre||{};
+    if(!s.einst.sperre[k]) s.einst.sperre[k]=v;
+  }
   s.runden=sortiert(s.runden);
   return {stand:s,konflikte,neueRunden,ergaenzt};
 }
@@ -167,6 +175,6 @@ function ablauf(s){
   const nachher=sortiert(s.runden).filter(r=>!istVorher(s,r)).map(r=>({datum:r.datum,werte:r.werte}));
   return s.runden.some(r=>istVorher(s,r))?[{datum:null,werte:vorher},...nachher]:nachher;
 }
-const K={UMSTAENDE,bemerkungTeile,bemerkungBauen,ablauf,GRENZEN,grenzen,status,PUNKTE,HOEHEN,key,alleKeys,fmt,neuerStand,parseZahl,ausDiktat,stempel,sortiert,istVorher,ausgangswert,veraenderung,mittelAenderung,mittelWert,wandwert,vorherigerWert,auffaellig,fehlend,zuCsv,ausCsv,zusammen};
+const K={SPERRE,UMSTAENDE,bemerkungTeile,bemerkungBauen,ablauf,GRENZEN,grenzen,status,PUNKTE,HOEHEN,key,alleKeys,fmt,neuerStand,parseZahl,ausDiktat,stempel,sortiert,istVorher,ausgangswert,veraenderung,mittelAenderung,mittelWert,wandwert,vorherigerWert,auffaellig,fehlend,zuCsv,ausCsv,zusammen};
 if(typeof module!=='undefined') module.exports=K; else window.K=K;
 })();

@@ -16,6 +16,9 @@ function html(K,s,heute){
     Vorher: ${vorher.length?'Mittel aus '+vorher.map(r=>de(r.datum)).join(', '):'keine Messung vorhanden'}.
     ${jetzt?'Aktuell: Messung vom '+de(jetzt.datum)+'.':'Noch keine Messung nach der Sperre.'}</p>`;
 
+  const sperre=K.SPERRE.filter(([k])=>(s.einst.sperre||{})[k]);
+  if(sperre.length) o+=`<h2>Angaben zur Sperre</h2><table>${sperre.map(([k,n])=>`<tr><th>${n}</th><td class="bem">${esc(s.einst.sperre[k])}</td></tr>`).join('')}</table>`;
+
   if(jetzt){
     const zahl={gesunken:0,gleich:0,gestiegen:0};
     punkte.forEach(p=>K.HOEHEN.forEach(h=>{const w=werte(p,h);if(w&&w.a)zahl[w.a.klasse]++;}));

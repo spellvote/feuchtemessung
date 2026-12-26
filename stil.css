@@ -52,3 +52,4 @@ a.knopf{display:block;text-align:center;color:var(--text);background:var(--karte
 .bericht table{font-size:14px}.bericht th,.bericht td{padding:3px 2px;white-space:nowrap}@media(max-width:500px){.bericht table{font-size:12px}}
 .reihe.merk>*{flex:1 0 auto;padding:0 10px;font-size:17px}
 .bericht td.bem{white-space:normal;text-align:left}
+.bericht th{text-align:left}

@@ -302,10 +302,14 @@ function einst(){
     <label for="erdVon">Erdreich außen, von (cm)</label><input id="erdVon" inputmode="decimal" value="${e.erdVon??100}">
     <label for="erdBis">Erdreich außen, bis (cm)</label><input id="erdBis" inputmode="decimal" value="${e.erdBis??105}">
     <label for="injektion">Tag der Horizontalsperre</label><input id="injektion" type="date" value="${e.injektion}">
+    <h2>Angaben zur Sperre</h2><p class="leise">Stehen im Bericht. Frag die Monteure.</p>
+    ${K.SPERRE.map(([k,n])=>`<label for="sp-${k}">${n}</label><input id="sp-${k}" data-sp="${k}" value="${esc((e.sperre||{})[k]||'')}">`).join('')}
+    <h2>Weitere Einstellungen</h2>
     <label for="gleich">„Etwa gleich“ bis (Punkte)</label><input id="gleich" inputmode="decimal" value="${e.gleich}">
     <label for="sprung">Hinweis bei Sprung über (Punkte)</label><input id="sprung" inputmode="decimal" value="${e.sprung}">
     <h2>Messbare Felder</h2><p>Haken weg = wird nicht gemessen (Fenster, Heizung, Möbel). Alte Werte bleiben gespeichert.</p>
     <table><tr><th>Punkt</th>${K.HOEHEN.map(h=>`<th>${h} cm</th>`).join('')}</tr>${PLAN.punkte.map((_,i)=>`<tr><td>${i+1}</td>${K.HOEHEN.map(h=>`<td><input type="checkbox" class="check" data-k="${K.key(i+1,h)}" aria-label="Punkt ${i+1}, ${h} cm" ${stand.aus[K.key(i+1,h)]?'':'checked'}></td>`).join('')}</tr>`).join('')}</table></div>`;
+  main.querySelectorAll('[data-sp]').forEach(i=>i.oninput=()=>{(e.sperre=e.sperre||{})[i.dataset.sp]=i.value.trim();sichern();});
   $('#material').onchange=x=>{e.material=x.target.value;sichern();};
   $('#injektion').onchange=x=>{if(x.target.value){e.injektion=x.target.value;sichern();}};
   for(const id of ['gleich','sprung','erdVon','erdBis']) $('#'+id).onchange=x=>{const z=K.parseZahl(x.target.value);if(z.ok&&z.wert!==null){e[id]=z.wert;sichern();}else x.target.value=e[id]??(id==='erdBis'?105:100);};
