@@ -83,12 +83,11 @@ function start(){
     ${f('temp','Raumtemperatur in °C','','text','inputmode="decimal"')}
     ${f('rf','Relative Luftfeuchte in %','','text','inputmode="decimal"')}
     ${f('geraet','Messgerät',letzte.geraet||'DURFICST WM700B')}
-    ${f('modus','Messmodus am Gerät',letzte.modus||'')}
     <div class="reihe"><button class="haupt">Messung beginnen</button></div></form>
     <div class="karte"><h2>Vorhandene Runden</h2>${alte||'<p>Noch keine. Unter „Daten“ kannst du eine Datei einlesen.</p>'}</div></div>`;
   $('#neu').onsubmit=e=>{
     e.preventDefault();
-    const r={datum:$('#datum').value,zeit:$('#zeit').value,temp:$('#temp').value.trim(),rf:$('#rf').value.trim(),geraet:$('#geraet').value.trim(),modus:$('#modus').value.trim(),werte:{}};
+    const r={datum:$('#datum').value,zeit:$('#zeit').value,temp:$('#temp').value.trim(),rf:$('#rf').value.trim(),geraet:$('#geraet').value.trim(),modus:'',werte:{}};
     if(!stand.runden.some(x=>K.stempel(x)===K.stempel(r))) stand.runden.push(r);
     aktiv=K.stempel(r);punkt=1;sichern();
     if(navigator.storage&&navigator.storage.persist) navigator.storage.persist();
@@ -189,7 +188,7 @@ function auswerten(){
   const p=wahl.punkt;
   const tabelle=`<table><tr><th>Punkt</th>${K.HOEHEN.map(x=>`<th>${x} cm</th>`).join('')}</tr>${PLAN.punkte.map((_,i)=>`<tr><td>${i+1}</td>${K.HOEHEN.map(x=>{const k=K.key(i+1,x);if(stand.aus[k])return '<td>–</td>';const a=K.veraenderung(stand,r,k),z=vergleich&&a;return `<td class="${z?a.klasse:''}">${zeigeWert(r.werte[k])}${z?' '+{gesunken:'↓',gleich:'=',gestiegen:'↑'}[a.klasse]:''}</td>`;}).join('')}</tr>`).join('')}</table>`;
   main.innerHTML=`<label for="r">Runde</label><select id="r">${runden.map(x=>`<option value="${K.stempel(x)}" ${x===r?'selected':''}>${name(x)}</option>`).join('')}</select>
-    <p>Raum: ${esc(r.temp||'–')} °C, Luftfeuchte ${esc(r.rf||'–')} %, Modus: ${esc(r.modus||'–')}</p>
+    <p>Raum: ${esc(r.temp||'–')} °C, Luftfeuchte ${esc(r.rf||'–')} %</p>
     <div class="zwei"><div class="karte"><div class="reihe hoehen">${K.HOEHEN.map(x=>`<button data-h="${x}" aria-pressed="${x===h}">${x} cm</button>`).join('')}</div>${planSvg(marke)}</div>
     <div><div class="karte">${wandschnitt(r)}</div><div class="karte">${summe}</div>
     <div class="karte"><h2>Alle Punkte über die Zeit</h2>${nachher?kurven(mittel,runden,'Mittlere Änderung gegenüber vor der Sperre (unter 0 = gesunken)'):'<p>Erscheint nach der ersten Messung nach der Sperre.</p>'}</div></div></div>
