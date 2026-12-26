@@ -42,3 +42,5 @@ select{max-width:100%}
 svg.raum{width:100%;height:auto;touch-action:pan-y;cursor:grab}
 #raum input[type=range]{width:100%}
 #raum .stand{font-weight:700;font-size:20px}
+@media(max-width:759px){.zwei>.links{display:contents}.raumkarte{order:1}}
+.zwei>*{min-width:0}
