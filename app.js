@@ -190,7 +190,8 @@ function wandschnitt(r){
     o+=`<rect x="210" y="${oben}" width="80" height="20.25" fill="${j<0?'#aaa':ton(w[j].v)}" stroke="#666"/><line x1="${n%2?236:264}" x2="${n%2?236:264}" y1="${oben}" y2="${oben+20.25}" stroke="#666"/>`;
   }
   // Bohrlöcher der Sperre: Reihe in 20 cm, versetzt dazwischen 7,5 cm tiefer.
-  [[20,[226,250,274]],[12.5,[238,262,286]]].forEach(([cm,xs])=>xs.forEach(x=>{o+=`<circle cx="${x}" cy="${y(cm)}" r="5" fill="#1e88e5" stroke="#fff" stroke-width="1.5"/>`;}));
+  // Lochabstand 12 cm, im selben Maßstab wie die Höhe (1,8 je cm).
+  [[20,0],[12.5,10.8]].forEach(([cm,versatz])=>[0,1,2].forEach(i=>{const x=225+versatz+i*12*1.8;o+=`<circle cx="${x}" cy="${y(cm)}" r="5" fill="#1e88e5" stroke="#fff" stroke-width="1.5"/>`;}));
   o+=`<line x1="210" x2="290" y1="${y(120)}" y2="${y(120)}" stroke="#9b59d0" stroke-width="5" stroke-dasharray="10 6"/>`;
   H.forEach((h,j)=>{
     const x=w[j], yy=y(h), ty={20:329,30:285,50:241}[h]??yy;
@@ -203,7 +204,7 @@ function wandschnitt(r){
   const gegen=(w.find(x=>x.gegen)||{}).gegen;
   return `<h2>Feuchte an der Wand</h2><label for="wand">Messpunkt</label><select id="wand"><option value="0">Durchschnitt aller Punkte</option>${PLAN.punkte.map((_,i)=>`<option value="${i+1}" ${p===i+1?'selected':''}>Punkt ${i+1}${[9,10,11,19].includes(i+1)?' (Innenwand)':''}</option>`).join('')}</select>
     <svg class="wand" viewBox="0 0 430 382" role="img" aria-label="Wandschnitt: ${H.map((h,j)=>h+' cm '+(w[j].v===null?'kein Wert':K.fmt(w[j].v))+(w[j].klasse?' '+w[j].klasse:'')).join(', ')}">${o}</svg>
-    <p class="leise">${gegen?'Die Pfeile vergleichen mit: '+(gegen==='letzte Messung'?'der letzten Messung':'den Werten vor der Sperre')+'.':'Noch keine frühere Messung zum Vergleichen.'} ${grenzText()} Richtwerte, kein Gutachten. Grau = nicht gemessen. Blaue Punkte = Bohrlöcher der Sperre (20 und 12,5 cm, versetzt), violett = UV-Linie.</p>`;
+    <p class="leise">${gegen?'Die Pfeile vergleichen mit: '+(gegen==='letzte Messung'?'der letzten Messung':'den Werten vor der Sperre')+'.':'Noch keine frühere Messung zum Vergleichen.'} ${grenzText()} Richtwerte, kein Gutachten. Grau = nicht gemessen. Blaue Punkte = Bohrlöcher der Sperre (alle 12 cm, Reihen in 20 und 12,5 cm, versetzt), violett = UV-Linie.</p>`;
 }
 function auswerten(){
   const runden=K.sortiert(stand.runden);
