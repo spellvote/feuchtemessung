@@ -33,6 +33,8 @@ table{border-collapse:collapse;width:100%;font-size:17px}
 th,td{border:1px solid var(--rand);padding:4px 6px;text-align:right}
 .gesunken{color:var(--ab)}.gestiegen{color:var(--auf)}.gleich{color:var(--gleich)}
 .check{width:28px;min-height:28px}
+svg.wand{max-width:520px;margin:10px auto}
+select{max-width:100%}
 .leise{color:var(--leise);margin:0 0 8px;font-size:16px}
 .balken{display:grid;grid-template-columns:74px 1fr 52px;gap:10px;align-items:center;margin:10px 0}
 .balken>span:last-child{text-align:right}

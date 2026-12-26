@@ -10,7 +10,7 @@ try{
   const roh=localStorage.getItem(SPEICHER);
   stand=roh?JSON.parse(roh):K.neuerStand();
 }catch(e){stand=K.neuerStand();gesperrt=true;}
-let ansicht='messen', aktiv=null, punkt=1, wahl={runde:null,hoehe:20,punkt:1};
+let ansicht='messen', aktiv=null, punkt=1, wahl={runde:null,hoehe:20,punkt:1,wand:0};
 
 function sichern(){
   if(gesperrt) return meldung('Achtung: Der Speicher ist nicht lesbar. Es wird nichts gespeichert.');
@@ -138,6 +138,31 @@ function kurven(reihen,runden,einheit){
   s+=`<text x="${l}" y="${h-12}" font-size="16">${deDatum(runden[0].datum)}</text><text x="${w-10}" y="${h-12}" text-anchor="end" font-size="16">${deDatum(runden[runden.length-1].datum)}</text>`;
   return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${einheit}">${s}</svg><p><small>${einheit}. Linien: ${reihen.map((r,n)=>r.name+' '+['durchgezogen','gestrichelt','gepunktet','Strich-Punkt'][n]).join(', ')}.</small></p>`;
 }
+// Kellerwand im Schnitt, je Messhöhe von Grün (20 und weniger) bis Rot (80 und mehr).
+function wandschnitt(r){
+  const p=wahl.wand, innen=[9,10,11,19].includes(p), H=K.HOEHEN;
+  const w=H.map(h=>K.wandwert(stand,r,p,h));
+  const ton=v=>v===null?'#999':`hsl(${Math.round(120*(1-Math.max(0,Math.min(1,(v-20)/60))))},65%,55%)`;
+  const y=cm=>350-cm*1.8, text=(x,yy,t,g=17,mehr='')=>`<text x="${x}" y="${yy}" font-size="${g}" ${mehr}>${t}</text>`;
+  let o=text(0,32,'Keller innen')+text(300,32,innen?'Innenraum':'Außenbereich');
+  if(!innen) o+=`<rect x="290" y="${y(120)}" width="140" height="${350-y(120)}" fill="#66523a"/>`+text(300,y(120)-8,'Erdreichhöhe',16)+text(322,y(60),'Erdreich',20,'style="fill:#fff"');
+  for(let n=0;n<16;n++){
+    const lo=n*11.25, mitte=lo+5.6, j=mitte<35?0:mitte<85?1:mitte<135?2:mitte<165?3:-1, oben=y(lo+11.25);
+    o+=`<rect x="210" y="${oben}" width="80" height="20.25" fill="${j<0?'#aaa':ton(w[j].v)}" stroke="#666"/><line x1="${n%2?236:264}" x2="${n%2?236:264}" y1="${oben}" y2="${oben+20.25}" stroke="#666"/>`;
+  }
+  o+=`<rect x="206" y="${y(20)}" width="88" height="36" fill="none" stroke="#378ADD" stroke-width="4" stroke-dasharray="8 5"/><line x1="210" x2="290" y1="${y(120)}" y2="${y(120)}" stroke="#9b59d0" stroke-width="5" stroke-dasharray="10 6"/>`;
+  H.forEach((h,j)=>{
+    const x=w[j], yy=y(h);
+    o+=text(0,yy+6,h+' cm')+text(75,yy-7,x.v===null?'–':p?K.fmt(x.v):Math.round(x.v),20,'font-weight="700"')
+      +`<line x1="75" x2="206" y1="${yy}" y2="${yy}" stroke="${ton(x.v)}" stroke-width="2" stroke-dasharray="6 5"/><circle cx="210" cy="${yy}" r="9" fill="${ton(x.v)}" stroke="#222" stroke-width="2"/>`;
+    if(x.diff!==null) o+=text(75,yy+18,(x.alt===null?'':'vorher '+K.fmt(x.alt)+' ')+{gesunken:'↓ ',gleich:'= ',gestiegen:'↑ '}[x.klasse]+(x.diff>0?'+':'')+K.fmt(x.diff),14,`style="fill:var(--${{gesunken:'ab',gleich:'leise',gestiegen:'auf'}[x.klasse]})" font-weight="700"`);
+  });
+  o+=`<line x1="0" x2="430" y1="351" y2="351" stroke="var(--text)" stroke-width="4"/>`+text(196,374,'Kellerfußboden',15);
+  const gegen=(w.find(x=>x.gegen)||{}).gegen;
+  return `<h2>Feuchte an der Wand</h2><label for="wand">Messpunkt</label><select id="wand"><option value="0">Durchschnitt aller Punkte</option>${PLAN.punkte.map((_,i)=>`<option value="${i+1}" ${p===i+1?'selected':''}>Punkt ${i+1}${[9,10,11,19].includes(i+1)?' (Innenwand)':''}</option>`).join('')}</select>
+    <svg class="wand" viewBox="0 0 430 382" role="img" aria-label="Wandschnitt: ${H.map((h,j)=>h+' cm '+(w[j].v===null?'kein Wert':K.fmt(w[j].v))+(w[j].klasse?' '+w[j].klasse:'')).join(', ')}">${o}</svg>
+    <p class="leise">${gegen?'Die Pfeile vergleichen mit: '+(gegen==='letzte Messung'?'der letzten Messung':'den Werten vor der Sperre')+'.':'Noch keine frühere Messung zum Vergleichen.'} Grün = niedriger, Rot = hoher Gerätewert. Grau = nicht gemessen. Blau gestrichelt = Sperre, violett = UV-Linie.</p>`;
+}
 function auswerten(){
   const runden=K.sortiert(stand.runden);
   if(!runden.length){main.innerHTML='<div class="karte"><p>Noch keine Messung vorhanden.</p></div>';return;}
@@ -165,13 +190,14 @@ function auswerten(){
   main.innerHTML=`<label for="r">Runde</label><select id="r">${runden.map(x=>`<option value="${K.stempel(x)}" ${x===r?'selected':''}>${name(x)}</option>`).join('')}</select>
     <p>Raum: ${esc(r.temp||'–')} °C, Luftfeuchte ${esc(r.rf||'–')} %, Modus: ${esc(r.modus||'–')}</p>
     <div class="zwei"><div class="karte"><div class="reihe">${K.HOEHEN.map(x=>`<button data-h="${x}" aria-pressed="${x===h}">${x} cm</button>`).join('')}</div>${planSvg(marke)}</div>
-    <div><div class="karte">${gesamt}</div><div class="karte">${einzel}</div><div class="karte">${summe}</div>
+    <div><div class="karte">${wandschnitt(r)}</div><div class="karte">${gesamt}</div><div class="karte">${einzel}</div><div class="karte">${summe}</div>
     <div class="karte"><h2>Alle Punkte über die Zeit</h2>${nachher?kurven(mittel,runden,'Mittlere Änderung gegenüber vor der Sperre (unter 0 = gesunken)'):'<p>Erscheint nach der ersten Messung nach der Sperre.</p>'}</div></div></div>
     <div class="karte scroll"><h2>Tabelle ${name(r)}</h2>${tabelle}<div class="reihe"><button id="druck">Drucken</button></div></div>`;
   $('#r').onchange=e=>{wahl.runde=e.target.value;zeichne();};
   main.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{wahl.hoehe=Number(b.dataset.h);zeichne();});
   $('#druck').onclick=()=>print();
-  beiPunkt(n=>{wahl.punkt=n;zeichne();});
+  $('#wand').onchange=e=>{wahl.wand=Number(e.target.value);if(wahl.wand)wahl.punkt=wahl.wand;zeichne();};
+  beiPunkt(n=>{wahl.punkt=wahl.wand=n;zeichne();});
 }
 
 /* Daten */

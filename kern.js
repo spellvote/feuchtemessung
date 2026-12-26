@@ -45,6 +45,24 @@ function vorherigerWert(s,r,k){
   const alt=sortiert(s.runden).filter(x=>stempel(x)<stempel(r)&&zahl(x.werte[k]));
   return alt.length?alt[alt.length-1].werte[k]:null;
 }
+// Vergleich eines Felds: nach der Sperre mit dem Ausgangswert, sonst mit der letzten Messung.
+function vergleich(s,r,k){
+  const v=r.werte[k];
+  if(s.aus[k]||!zahl(v)) return null;
+  let alt=istVorher(s,r)?null:ausgangswert(s,k), gegen='vor der Sperre';
+  if(alt===null){alt=vorherigerWert(s,r,k);gegen='letzte Messung';}
+  return alt===null?null:{alt,diff:rund(v-alt),gegen};
+}
+// Wert für den Wandschnitt; p=0 ist der Durchschnitt aller Punkte.
+function wandwert(s,r,p,h){
+  const punkte=p?[p]:Array.from({length:PUNKTE},(_,i)=>i+1);
+  const m=p?null:mittelWert(s,r,h);
+  const v=p?(!s.aus[key(p,h)]&&zahl(r.werte[key(p,h)])?r.werte[key(p,h)]:null):(m?m.mittel:null);
+  const c=punkte.map(n=>vergleich(s,r,key(n,h))).filter(Boolean);
+  if(v===null||!c.length) return {v,alt:null,diff:null,klasse:null,gegen:null};
+  const diff=rund(c.reduce((a,x)=>a+x.diff,0)/c.length);
+  return {v,alt:p?c[0].alt:null,diff,klasse:Math.abs(diff)<=s.einst.gleich?'gleich':diff<0?'gesunken':'gestiegen',gegen:c[0].gegen};
+}
 function auffaellig(s,r,k){
   const v=r.werte[k];
   if(!zahl(v)||s.aus[k]) return null;
@@ -123,6 +141,6 @@ function zusammen(stand,neu){
   s.runden=sortiert(s.runden);
   return {stand:s,konflikte,neueRunden,ergaenzt};
 }
-const K={PUNKTE,HOEHEN,key,alleKeys,fmt,neuerStand,parseZahl,stempel,sortiert,istVorher,ausgangswert,veraenderung,mittelAenderung,mittelWert,vorherigerWert,auffaellig,fehlend,zuCsv,ausCsv,zusammen};
+const K={PUNKTE,HOEHEN,key,alleKeys,fmt,neuerStand,parseZahl,stempel,sortiert,istVorher,ausgangswert,veraenderung,mittelAenderung,mittelWert,wandwert,vorherigerWert,auffaellig,fehlend,zuCsv,ausCsv,zusammen};
 if(typeof module!=='undefined') module.exports=K; else window.K=K;
 })();
