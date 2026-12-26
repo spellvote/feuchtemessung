@@ -136,7 +136,7 @@ function fertig(r){
 /* Auswertung */
 // Farbe nach den Grenzbereichen aus der Geräteanleitung.
 const farbe=v=>({trocken:'#4caf50',risiko:'#f2c230',nass:'#e0483a'})[K.status(stand,v)];
-const grenzText=()=>{const g=K.grenzen(stand);return `Laut Geräteanleitung für ${g.name}: grün = trocken (unter ${g.trocken}), gelb = Risiko (${g.trocken}–${g.nass}), rot = nass (über ${g.nass}).`;};
+const grenzText=()=>{const g=K.grenzen(stand);return `${g.rotAb?'Wie am Gerät eingestellt':'Laut Geräteanleitung'} für ${g.name}: grün = trocken (unter ${g.trocken}), gelb = Risiko (ab ${g.trocken}), rot = nass (${g.rotAb?'ab '+g.rotAb:'über '+g.nass}).`;};
 function kurven(reihen,runden,einheit){
   const w=600,h=300,l=55,u=40,alle=reihen.flatMap(r=>r.werte).filter(v=>v!==null);
   if(!alle.length) return '<p>Noch keine Werte.</p>';
