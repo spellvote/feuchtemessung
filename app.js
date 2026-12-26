@@ -114,6 +114,27 @@ function fertig(r){
 // Farbe nach den Grenzbereichen aus der Geräteanleitung.
 const farbe=v=>({trocken:'#4caf50',risiko:'#f2c230',nass:'#e0483a'})[K.status(stand,v)];
 const grenzText=()=>{const g=K.grenzen(stand);return `Laut Geräteanleitung für ${g.name}: grün = trocken (unter ${g.trocken}), gelb = Risiko (${g.trocken}–${g.nass}), rot = nass (über ${g.nass}).`;};
+function kurven(reihen,runden,einheit){
+  const w=600,h=300,l=55,u=40,alle=reihen.flatMap(r=>r.werte).filter(v=>v!==null);
+  if(!alle.length) return '<p>Noch keine Werte.</p>';
+  let min=Math.floor(Math.min(0,...alle)/10)*10, max=Math.ceil(Math.max(0,...alle)/10)*10;
+  if(max-min<20){max+=10;min-=10;}
+  const tag=d=>new Date(d+'T12:00').getTime();
+  const t=runden.map(r=>tag(r.datum)+Number(r.zeit.slice(0,2))*36e5);
+  const t0=Math.min(...t,tag(stand.einst.injektion)), t1=Math.max(...t,tag(stand.einst.injektion));
+  const x=v=>l+(w-l-75)*(t1===t0?.5:(v-t0)/(t1-t0)), y=v=>10+(h-u-10)*(1-(v-min)/(max-min));
+  const art=['','10 5','3 4','14 4 3 4','20 6'];
+  let s=[min,(min+max)/2,0,max].map(v=>`<line x1="${l}" x2="${w-10}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rand)" stroke-width="${v===0?2:.5}"/><text x="${l-8}" y="${y(v)+6}" text-anchor="end" font-size="16">${v}</text>`).join('');
+  const xi=x(tag(stand.einst.injektion));
+  s+=`<line x1="${xi}" x2="${xi}" y1="10" y2="${h-u}" stroke="var(--auf)" stroke-width="3"/><text x="${xi+5}" y="24" font-size="15">Sperre</text>`;
+  reihen.forEach((r,n)=>{
+    const p=r.werte.map((v,i)=>v===null?null:[x(t[i]),y(v)]).filter(Boolean);
+    s+=`<polyline points="${p.join(' ')}" fill="none" stroke="var(--blau)" stroke-width="3" stroke-dasharray="${art[n]}"/>`+p.map(([a,b])=>`<circle cx="${a}" cy="${b}" r="4" style="fill:var(--blau)"/>`).join('');
+    if(p.length){const e=p[p.length-1];s+=`<text x="${e[0]+8}" y="${e[1]-6}" font-size="14">${r.name}</text>`;}
+  });
+  s+=`<text x="${l}" y="${h-12}" font-size="16">${deDatum(runden[0].datum)}</text><text x="${w-10}" y="${h-12}" text-anchor="end" font-size="16">${deDatum(runden[runden.length-1].datum)}</text>`;
+  return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${einheit}">${s}</svg><p><small>${einheit}. Linien: ${reihen.map((r,n)=>r.name+' '+['durchgezogen','gestrichelt','gepunktet','Strich-Punkt','lang gestrichelt'][n]).join(', ')}.</small></p>`;
+}
 // Kellerwand im Schnitt, je Messhöhe nach trocken / Risiko / nass gefärbt.
 function wandschnitt(r){
   const p=wahl.wand, innen=[9,10,11,19].includes(p), H=K.HOEHEN;
@@ -126,18 +147,18 @@ function wandschnitt(r){
   let o=text(0,32,'Keller innen')+text(300,32,innen?'Innenraum':'Außenbereich');
   if(!innen) o+=`<rect x="290" y="${y(erdBis)}" width="140" height="${y(erdVon)-y(erdBis)}" fill="#66523a" fill-opacity=".5"/><rect x="290" y="${y(erdVon)}" width="140" height="${350-y(erdVon)}" fill="#66523a"/>`+text(294,y(erdBis)-8,`ca. ${erdVon}–${erdBis} cm`,16)+text(322,y(60),'Erdreich',20,'style="fill:#fff"');
   for(let n=0;n<16;n++){
-    const lo=n*11.25, mitte=lo+5.6, j=mitte<35?0:mitte<85?1:mitte<135?2:mitte<165?3:-1, oben=y(lo+11.25);
+    const lo=n*11.25, mitte=lo+5.6, j=mitte<25?0:mitte<40?1:mitte<85?2:mitte<135?3:mitte<165?4:-1, oben=y(lo+11.25);
     o+=`<rect x="210" y="${oben}" width="80" height="20.25" fill="${j<0?'#aaa':ton(w[j].v)}" stroke="#666"/><line x1="${n%2?236:264}" x2="${n%2?236:264}" y1="${oben}" y2="${oben+20.25}" stroke="#666"/>`;
   }
   // Bohrlöcher der Sperre: Reihe in 20 cm, versetzt dazwischen 7,5 cm tiefer.
   [[20,[226,250,274]],[12.5,[238,262,286]]].forEach(([cm,xs])=>xs.forEach(x=>{o+=`<circle cx="${x}" cy="${y(cm)}" r="5" fill="#1e88e5" stroke="#fff" stroke-width="1.5"/>`;}));
   o+=`<line x1="210" x2="290" y1="${y(120)}" y2="${y(120)}" stroke="#9b59d0" stroke-width="5" stroke-dasharray="10 6"/>`;
   H.forEach((h,j)=>{
-    const x=w[j], yy=y(h);
-    o+=text(0,yy+6,h+' cm')+text(75,yy-7,x.v===null?'–':p?K.fmt(x.v):Math.round(x.v),20,'font-weight="700"')
-      +(x.v===null?'':text(136,yy-7,K.status(stand,x.v).toUpperCase(),13,'font-weight="700"'))
-      +`<line x1="75" x2="206" y1="${yy}" y2="${yy}" stroke="${ton(x.v)}" stroke-width="2" stroke-dasharray="6 5"/><circle cx="210" cy="${yy}" r="9" fill="${ton(x.v)}" stroke="#222" stroke-width="2"/>`;
-    if(x.diff!==null) o+=text(75,yy+18,(x.alt===null?'':'vorher '+K.fmt(x.alt)+' ')+{gesunken:'↓ ',gleich:'= ',gestiegen:'↑ '}[x.klasse]+(x.diff>0?'+':'')+K.fmt(x.diff),14,`style="fill:var(--${{gesunken:'ab',gleich:'leise',gestiegen:'auf'}[x.klasse]})" font-weight="700"`);
+    const x=w[j], yy=y(h), ty={20:329,30:285,50:241}[h]??yy;
+    o+=text(0,ty+6,h+' cm')+text(75,ty-7,x.v===null?'–':p?K.fmt(x.v):Math.round(x.v),20,'font-weight="700"')
+      +(x.v===null?'':text(136,ty-7,K.status(stand,x.v).toUpperCase(),13,'font-weight="700"'))
+      +`<path d="M75 ${ty}H170L206 ${yy}" fill="none" stroke="${ton(x.v)}" stroke-width="2" stroke-dasharray="6 5"/><circle cx="210" cy="${yy}" r="9" fill="${ton(x.v)}" stroke="#222" stroke-width="2"/>`;
+    if(x.diff!==null) o+=text(75,ty+16,(x.alt===null?'':'vorher '+K.fmt(x.alt)+' ')+{gesunken:'↓ ',gleich:'= ',gestiegen:'↑ '}[x.klasse]+(x.diff>0?'+':'')+K.fmt(x.diff),14,`style="fill:var(--${{gesunken:'ab',gleich:'leise',gestiegen:'auf'}[x.klasse]})" font-weight="700"`);
   });
   o+=`<line x1="0" x2="430" y1="351" y2="351" stroke="var(--text)" stroke-width="4"/>`+text(196,374,'Kellerfußboden',15);
   const gegen=(w.find(x=>x.gegen)||{}).gegen;

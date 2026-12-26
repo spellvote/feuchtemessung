@@ -1,8 +1,8 @@
 'use strict';
 // Reine Rechen- und Dateilogik, ohne Oberfläche.
 (function(){
-const PUNKTE=19, HOEHEN=[20,50,120,150];
-const KOPF=['Datum','Uhrzeit','Raumtemperatur','Luftfeuchte','Messgerät','Messmodus','Messpunkt','20 cm','50 cm','120 cm','150 cm'];
+const PUNKTE=19, HOEHEN=[20,30,50,120,150];
+const KOPF=['Datum','Uhrzeit','Raumtemperatur','Luftfeuchte','Messgerät','Messmodus','Messpunkt','20 cm','30 cm','50 cm','120 cm','150 cm'];
 const FELDER=['datum','zeit','temp','rf','geraet','modus'];
 const key=(p,h)=>p+'-'+h;
 const alleKeys=()=>{const a=[];for(let p=1;p<=PUNKTE;p++)for(const h of HOEHEN)a.push(key(p,h));return a;};
@@ -108,6 +108,8 @@ function ausCsv(text){
   const zeilen=zerlegen(String(text).replace(/^\ufeff/,''));
   if(!zeilen.length||zeilen[0][0]!=='Datum'||zeilen[0][6]!=='Messpunkt') throw new Error('Das ist keine Datei aus der Feuchtemessung.');
   const runden=new Map(), aus={};
+  // Spalten nach Überschrift suchen: ältere Dateien haben noch keine 30 cm.
+  const spalte=HOEHEN.map(h=>zeilen[0].indexOf(h+' cm'));
   zeilen.slice(1).forEach((z,i)=>{
     const fehler=t=>{throw new Error('Zeile '+(i+2)+': '+t);};
     if(z[0]==='#aus'){(z[1]||'').split(',').filter(k=>alleKeys().includes(k)).forEach(k=>aus[k]=true);return;}
@@ -120,7 +122,7 @@ function ausCsv(text){
     const id=stempel(kopf);
     if(!runden.has(id)) runden.set(id,{...kopf,werte:{}});
     HOEHEN.forEach((h,n)=>{
-      const t=(z[7+n]||'').trim();
+      const t=(z[spalte[n]]||'').trim();
       if(t==='x'){runden.get(id).werte[key(p,h)]='x';return;}
       const e=parseZahl(t);
       if(!e.ok) fehler('Wert "'+t+'" unlesbar');
