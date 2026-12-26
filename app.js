@@ -1,0 +1,239 @@
+'use strict';
+(function(){
+const SPEICHER='feuchte';
+const $=s=>document.querySelector(s);
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const main=$('#main');
+const meldung=t=>{$('#meldung').textContent=t;};
+let stand, gesperrt=false;
+try{
+  const roh=localStorage.getItem(SPEICHER);
+  stand=roh?JSON.parse(roh):K.neuerStand();
+}catch(e){stand=K.neuerStand();gesperrt=true;}
+let ansicht='messen', aktiv=null, punkt=1, wahl={runde:null,hoehe:20,punkt:1};
+
+function sichern(){
+  if(gesperrt) return meldung('Achtung: Der Speicher ist nicht lesbar. Es wird nichts gespeichert.');
+  try{localStorage.setItem(SPEICHER,JSON.stringify(stand));}
+  catch(e){meldung('Speichern fehlgeschlagen! Werte bitte notieren.');}
+}
+const deDatum=d=>d.split('-').reverse().join('.');
+const name=r=>deDatum(r.datum)+' '+r.zeit;
+const runde=()=>stand.runden.find(r=>K.stempel(r)===aktiv);
+const zeigeWert=v=>typeof v==='number'?K.fmt(v):v==='x'?'ging nicht':'';
+
+function planSvg(marke,klein){
+  const p=PLAN.punkte.map(([x,y],i)=>{
+    const m=marke(i+1);
+    return `<g class="punkt" data-punkt="${i+1}" tabindex="0" role="button" aria-label="Messpunkt ${i+1}"><circle cx="${x}" cy="${y}" r="${m.r||23}" style="fill:${m.farbe};fill-opacity:${m.deck??1}" stroke="var(--text)" stroke-width="${m.dick||2}"/><text x="${x}" y="${y+8}" text-anchor="middle" font-size="23" font-weight="700">${i+1}</text>${m.zeichen?`<text x="${x+(PLAN.pfeil[i+1]||(x>640?[-42,10]:[0,52]))[0]}" y="${y+(PLAN.pfeil[i+1]||(x>640?[-42,10]:[0,52]))[1]}" text-anchor="middle" font-size="34" font-weight="700">${m.zeichen}</text>`:''}</g>`;
+  }).join('');
+  return `<svg class="${klein?'klein':''}" viewBox="${PLAN.box}" aria-label="Messplan"><path d="${PLAN.waende}" fill="none" stroke="var(--rand)" stroke-width="12"/>${p}</svg>`;
+}
+const beiPunkt=fn=>main.querySelectorAll('.punkt').forEach(g=>{
+  g.onclick=()=>fn(Number(g.dataset.punkt));
+  g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fn(Number(g.dataset.punkt));}};
+});
+
+/* Messen */
+function messen(){
+  const r=aktiv&&runde();
+  if(!r) return start();
+  if(punkt>K.PUNKTE) return fertig(r);
+  const felder=K.HOEHEN.map(h=>{
+    const k=K.key(punkt,h), v=r.werte[k];
+    if(stand.aus[k]) return `<div class="feld"><span>${h} cm</span><span>– ausgeschaltet</span><span></span></div>`;
+    const alt=K.vorherigerWert(stand,r,k), hin=K.auffaellig(stand,r,k);
+    return `<div class="feld"><label for="f${h}">${h} cm</label>${v==='x'
+      ?`<span>ging heute nicht</span><button data-doch="${k}">doch messen</button>`
+      :`<input id="f${h}" data-k="${k}" inputmode="decimal" autocomplete="off" value="${v===undefined?'':K.fmt(v)}"><button data-nicht="${k}">geht heute nicht</button>`}
+      <small></small><small>${alt===null?'':'zuletzt '+K.fmt(alt)}</small><span></span>
+      <p class="hinweis" id="h${h}" aria-live="polite">${hin?esc(hin):''}</p></div>`;
+  }).join('');
+  main.innerHTML=`<div class="zwei"><div class="karte"><div>Runde ${name(r)}</div><h1>Messpunkt ${punkt} <small>von ${K.PUNKTE}</small></h1>${felder}
+    <div class="reihe"><button id="zurueck">Zurück</button><button id="weiter" class="haupt">${punkt===K.PUNKTE?'Fertig':'Weiter'}</button></div></div>
+    <div class="karte">${planSvg(p=>({farbe:p===punkt?'var(--auf)':'var(--karte)'}),true)}<div class="reihe"><button id="ende">Zur Rundenliste</button></div></div></div>`;
+  main.querySelectorAll('input[data-k]').forEach(i=>i.oninput=()=>{
+    const e=K.parseZahl(i.value), k=i.dataset.k, hin=$('#h'+k.split('-')[1]);
+    if(!e.ok){delete r.werte[k];hin.textContent='Keine gültige Zahl – nicht gespeichert';}
+    else{ if(e.wert===null) delete r.werte[k]; else r.werte[k]=e.wert; hin.textContent=''; }
+    sichern();
+  });
+  main.querySelectorAll('input[data-k]').forEach(i=>i.onchange=()=>{
+    if(K.parseZahl(i.value).ok) $('#h'+i.dataset.k.split('-')[1]).textContent=K.auffaellig(stand,r,i.dataset.k)||'';
+  });
+  main.querySelectorAll('[data-nicht]').forEach(b=>b.onclick=()=>{
+    const k=b.dataset.nicht;
+    if(r.werte[k]!==undefined&&!confirm('Der eingetragene Wert wird entfernt. In Ordnung?')) return;
+    r.werte[k]='x';sichern();zeichne();
+  });
+  main.querySelectorAll('[data-doch]').forEach(b=>b.onclick=()=>{delete r.werte[b.dataset.doch];sichern();zeichne();});
+  $('#zurueck').onclick=()=>{ if(punkt>1) punkt--; else aktiv=null; zeichne(true); };
+  $('#weiter').onclick=()=>{punkt++;zeichne(true);};
+  $('#ende').onclick=()=>{aktiv=null;zeichne(true);};
+  beiPunkt(p=>{punkt=p;zeichne(true);});
+}
+function start(){
+  const jetzt=new Date(), z=n=>String(n).padStart(2,'0');
+  const letzte=K.sortiert(stand.runden).pop()||{};
+  const f=(id,text,wert,art='text',mehr='')=>`<label for="${id}">${text}</label><input id="${id}" type="${art}" value="${esc(wert)}" ${mehr}>`;
+  const alte=K.sortiert(stand.runden).reverse().map(r=>{const n=K.fehlend(stand,r).length;return `<div class="reihe"><button data-runde="${K.stempel(r)}">${name(r)} – ${n?n+' Werte fehlen':'vollständig'}</button></div>`;}).join('');
+  main.innerHTML=`<div class="zwei"><form class="karte" id="neu"><h1>Neue Runde</h1>
+    ${f('datum','Datum',`${jetzt.getFullYear()}-${z(jetzt.getMonth()+1)}-${z(jetzt.getDate())}`,'date','required')}
+    ${f('zeit','Uhrzeit',z(jetzt.getHours())+':'+z(jetzt.getMinutes()),'time','required')}
+    ${f('temp','Raumtemperatur in °C','','text','inputmode="decimal"')}
+    ${f('rf','Relative Luftfeuchte in %','','text','inputmode="decimal"')}
+    ${f('geraet','Messgerät',letzte.geraet||'DURFICST WM700B')}
+    ${f('modus','Messmodus am Gerät',letzte.modus||'')}
+    <div class="reihe"><button class="haupt">Messung beginnen</button></div></form>
+    <div class="karte"><h2>Vorhandene Runden</h2>${alte||'<p>Noch keine. Unter „Daten“ kannst du eine Datei einlesen.</p>'}</div></div>`;
+  $('#neu').onsubmit=e=>{
+    e.preventDefault();
+    const r={datum:$('#datum').value,zeit:$('#zeit').value,temp:$('#temp').value.trim(),rf:$('#rf').value.trim(),geraet:$('#geraet').value.trim(),modus:$('#modus').value.trim(),werte:{}};
+    if(!stand.runden.some(x=>K.stempel(x)===K.stempel(r))) stand.runden.push(r);
+    aktiv=K.stempel(r);punkt=1;sichern();
+    if(navigator.storage&&navigator.storage.persist) navigator.storage.persist();
+    zeichne(true);
+  };
+  main.querySelectorAll('[data-runde]').forEach(b=>b.onclick=()=>{
+    aktiv=b.dataset.runde;const f=K.fehlend(stand,runde())[0];punkt=f?Number(f.split('-')[0]):1;zeichne(true);
+  });
+}
+function fertig(r){
+  const f=K.fehlend(stand,r);
+  main.innerHTML=`<div class="karte"><h1>Runde ${name(r)}</h1>
+    ${f.length?`<p class="gestiegen">Es fehlen ${f.length} Werte:</p><div class="reihe">${[...new Set(f.map(k=>k.split('-')[0]))].map(p=>`<button data-p="${p}">Punkt ${p}</button>`).join('')}</div>`:'<p>Alles eingetragen.</p>'}
+    <p>Jetzt sichern: Schick dir die Datei selbst zu.</p>
+    <div class="reihe"><button id="send" class="haupt">Senden / Sichern</button><button id="aus">Zur Auswertung</button><button id="zur">Zurück</button></div></div>`;
+  main.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{punkt=Number(b.dataset.p);zeichne(true);});
+  $('#send').onclick=senden;
+  $('#zur').onclick=()=>{punkt=K.PUNKTE;zeichne(true);};
+  $('#aus').onclick=()=>{wahl.runde=aktiv;ansicht='auswerten';zeichne(true);};
+}
+
+/* Auswertung */
+// Farbe nur zur Orientierung nach der Höhe der Anzeige, keine Einstufung trocken/nass.
+const farbe=v=>v>=60?'#d97736':v>=40?'#d8b341':'#67a488';
+const balken=(titel,unter,wert)=>`<h2>${titel}</h2><p class="leise">${unter}</p>`+[...K.HOEHEN].reverse().map(h=>{
+  const w=wert(h);
+  return `<div class="balken"><span>${h} cm</span><span class="spur">${w.v===null?'':`<i style="width:${Math.max(0,Math.min(w.v,100))}%;background:${farbe(w.v)}"></i>`}</span><span>${w.text}</span></div>`;
+}).join('');
+function kurven(reihen,runden,einheit){
+  const w=600,h=300,l=55,u=40,alle=reihen.flatMap(r=>r.werte).filter(v=>v!==null);
+  if(!alle.length) return '<p>Noch keine Werte.</p>';
+  let min=Math.floor(Math.min(0,...alle)/10)*10, max=Math.ceil(Math.max(0,...alle)/10)*10;
+  if(max-min<20){max+=10;min-=10;}
+  const tag=d=>new Date(d+'T12:00').getTime();
+  const t=runden.map(r=>tag(r.datum)+Number(r.zeit.slice(0,2))*36e5);
+  const t0=Math.min(...t,tag(stand.einst.injektion)), t1=Math.max(...t,tag(stand.einst.injektion));
+  const x=v=>l+(w-l-75)*(t1===t0?.5:(v-t0)/(t1-t0)), y=v=>10+(h-u-10)*(1-(v-min)/(max-min));
+  const art=['','10 5','3 4','14 4 3 4'];
+  let s=[min,(min+max)/2,0,max].map(v=>`<line x1="${l}" x2="${w-10}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rand)" stroke-width="${v===0?2:.5}"/><text x="${l-8}" y="${y(v)+6}" text-anchor="end" font-size="16">${v}</text>`).join('');
+  const xi=x(tag(stand.einst.injektion));
+  s+=`<line x1="${xi}" x2="${xi}" y1="10" y2="${h-u}" stroke="var(--auf)" stroke-width="3"/><text x="${xi+5}" y="24" font-size="15">Sperre</text>`;
+  reihen.forEach((r,n)=>{
+    const p=r.werte.map((v,i)=>v===null?null:[x(t[i]),y(v)]).filter(Boolean);
+    s+=`<polyline points="${p.join(' ')}" fill="none" stroke="var(--blau)" stroke-width="3" stroke-dasharray="${art[n]}"/>`+p.map(([a,b])=>`<circle cx="${a}" cy="${b}" r="4" style="fill:var(--blau)"/>`).join('');
+    if(p.length){const e=p[p.length-1];s+=`<text x="${e[0]+8}" y="${e[1]-6}" font-size="14">${r.name}</text>`;}
+  });
+  s+=`<text x="${l}" y="${h-12}" font-size="16">${deDatum(runden[0].datum)}</text><text x="${w-10}" y="${h-12}" text-anchor="end" font-size="16">${deDatum(runden[runden.length-1].datum)}</text>`;
+  return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${einheit}">${s}</svg><p><small>${einheit}. Linien: ${reihen.map((r,n)=>r.name+' '+['durchgezogen','gestrichelt','gepunktet','Strich-Punkt'][n]).join(', ')}.</small></p>`;
+}
+function auswerten(){
+  const runden=K.sortiert(stand.runden);
+  if(!runden.length){main.innerHTML='<div class="karte"><p>Noch keine Messung vorhanden.</p></div>';return;}
+  let r=runden.find(x=>K.stempel(x)===wahl.runde)||runden[runden.length-1];
+  const h=wahl.hoehe, vergleich=!K.istVorher(stand,r)&&runden.some(x=>K.istVorher(stand,x));
+  const marke=p=>{
+    const k=K.key(p,h), v=r.werte[k], dick=p===wahl.punkt?7:2;
+    if(stand.aus[k]||typeof v!=='number') return {farbe:'var(--karte)',dick,zeichen:'–'};
+    if(!vergleich) return {farbe:'var(--blau)',deck:.1+.6*Math.min(v,100)/100,dick};
+    const a=K.veraenderung(stand,r,k);
+    if(!a) return {farbe:'var(--karte)',dick,zeichen:'?'};
+    return {farbe:`var(--${{gesunken:'ab',gleich:'gleich',gestiegen:'auf'}[a.klasse]})`,deck:.65,dick,zeichen:{gesunken:'↓',gleich:'=',gestiegen:'↑'}[a.klasse]};
+  };
+  const zahlen={gesunken:0,gleich:0,gestiegen:0};
+  K.alleKeys().forEach(k=>{const a=K.veraenderung(stand,r,k);if(a)zahlen[a.klasse]++;});
+  const summe=vergleich?`<p>Gegenüber vor der Sperre: <b class="gesunken">${zahlen.gesunken} gesunken</b>, <b class="gleich">${zahlen.gleich} etwa gleich</b>, <b class="gestiegen">${zahlen.gestiegen} gestiegen</b>.</p>
+    <table><tr><th>Höhe</th><th>mittlere Änderung</th><th>Felder</th></tr>${K.HOEHEN.map(x=>{const m=K.mittelAenderung(stand,r,x);return `<tr><td>${x} cm</td><td>${m?(m.mittel>0?'+':'')+K.fmt(m.mittel):'–'}</td><td>${m?m.anzahl:0}</td></tr>`;}).join('')}</table>`
+    :'<p>Diese Runde zeigt Werte: je dunkler, desto höher. Der Vergleich „gesunken oder gestiegen“ erscheint bei Runden ab dem Tag der Sperre.</p>';
+  const nachher=runden.some(x=>!K.istVorher(stand,x))&&runden.some(x=>K.istVorher(stand,x));
+  const mittel=K.HOEHEN.map(x=>({name:x+' cm',werte:runden.map(q=>{const m=K.mittelAenderung(stand,q,x);return m?m.mittel:null;})}));
+  const p=wahl.punkt;
+  const gesamt=balken('Durchschnittliche Messwerte nach Wandhöhe','Alle Punkte, Geräteanzeige, gerundet',x=>{const m=K.mittelWert(stand,r,x);return m?{v:m.mittel,text:Math.round(m.mittel)}:{v:null,text:'–'};});
+  const einzel=balken('Punkt '+p,'Geräteanzeige. Anderen Punkt im Plan antippen.',x=>{const k=K.key(p,x),v=r.werte[k];return !stand.aus[k]&&typeof v==='number'?{v,text:K.fmt(v)}:{v:null,text:'–'};});
+  const tabelle=`<table><tr><th>Punkt</th>${K.HOEHEN.map(x=>`<th>${x} cm</th>`).join('')}</tr>${PLAN.punkte.map((_,i)=>`<tr><td>${i+1}</td>${K.HOEHEN.map(x=>{const k=K.key(i+1,x);if(stand.aus[k])return '<td>–</td>';const a=K.veraenderung(stand,r,k),z=vergleich&&a;return `<td class="${z?a.klasse:''}">${zeigeWert(r.werte[k])}${z?' '+{gesunken:'↓',gleich:'=',gestiegen:'↑'}[a.klasse]:''}</td>`;}).join('')}</tr>`).join('')}</table>`;
+  main.innerHTML=`<label for="r">Runde</label><select id="r">${runden.map(x=>`<option value="${K.stempel(x)}" ${x===r?'selected':''}>${name(x)}</option>`).join('')}</select>
+    <p>Raum: ${esc(r.temp||'–')} °C, Luftfeuchte ${esc(r.rf||'–')} %, Modus: ${esc(r.modus||'–')}</p>
+    <div class="zwei"><div class="karte"><div class="reihe">${K.HOEHEN.map(x=>`<button data-h="${x}" aria-pressed="${x===h}">${x} cm</button>`).join('')}</div>${planSvg(marke)}</div>
+    <div><div class="karte">${gesamt}</div><div class="karte">${einzel}</div><div class="karte">${summe}</div>
+    <div class="karte"><h2>Alle Punkte über die Zeit</h2>${nachher?kurven(mittel,runden,'Mittlere Änderung gegenüber vor der Sperre (unter 0 = gesunken)'):'<p>Erscheint nach der ersten Messung nach der Sperre.</p>'}</div></div></div>
+    <div class="karte scroll"><h2>Tabelle ${name(r)}</h2>${tabelle}<div class="reihe"><button id="druck">Drucken</button></div></div>`;
+  $('#r').onchange=e=>{wahl.runde=e.target.value;zeichne();};
+  main.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{wahl.hoehe=Number(b.dataset.h);zeichne();});
+  $('#druck').onclick=()=>print();
+  beiPunkt(n=>{wahl.punkt=n;zeichne();});
+}
+
+/* Daten */
+async function senden(){
+  const d=new Date().toISOString().slice(0,10);
+  const datei=new File([K.zuCsv(stand)],`Feuchtemessung-${d}.csv`,{type:'text/csv'});
+  if(navigator.canShare&&navigator.canShare({files:[datei]})){
+    try{await navigator.share({files:[datei]});return;}catch(e){if(e.name==='AbortError')return;}
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(datei);a.download=datei.name;document.body.append(a);a.click();a.remove();
+  meldung('Datei gespeichert: '+datei.name);
+}
+function einlesen(text){
+  let erg;
+  try{erg=K.zusammen(stand,K.ausCsv(text));}
+  catch(e){return meldung('Nicht eingelesen. '+e.message);}
+  const n=erg.konflikte.length;
+  if(n){
+    const liste=erg.konflikte.slice(0,8).map(c=>`${deDatum(c.datum)}, Punkt ${c.key.replace('-',', ')} cm: hier ${zeigeWert(c.hier)}, Datei ${zeigeWert(c.datei)}`).join('\n');
+    if(confirm(`${n} Werte widersprechen sich:\n${liste}\n\nOK = Werte aus der DATEI übernehmen\nAbbrechen = die Werte HIER behalten`))
+      erg.konflikte.forEach(c=>erg.stand.runden.find(r=>r.datum===c.datum&&r.zeit===c.zeit).werte[c.key]=c.datei);
+  }
+  const liste=a=>Object.keys(a).filter(k=>a[k]).sort().join(',');
+  const neu=K.ausCsv(text).aus;
+  if(stand.runden.length&&liste(neu)!==liste(stand.aus)&&confirm('In der Datei sind andere Felder ausgeschaltet.\n\nOK = Einstellung aus der DATEI übernehmen\nAbbrechen = Einstellung HIER behalten')) erg.stand.aus={...neu};
+  stand=erg.stand;sichern();zeichne();
+  meldung(`Eingelesen: ${erg.neueRunden} neue Runden, ${erg.ergaenzt} ergänzte Werte, ${n} Widersprüche.`);
+}
+function daten(){
+  main.innerHTML=`<div class="karte"><h1>Daten</h1><p>Die Werte liegen nur auf diesem Gerät. Nach jeder Runde sichern!</p>
+    <div class="reihe"><button id="send" class="haupt">Senden / Sichern</button></div>
+    <label for="datei">Datei einlesen</label><input id="datei" type="file" accept=".csv,text/csv">
+    <h2>Runde löschen</h2>${K.sortiert(stand.runden).map(r=>`<div class="reihe"><button data-weg="${K.stempel(r)}">${name(r)} löschen</button></div>`).join('')||'<p>Keine Runden.</p>'}</div>`;
+  $('#send').onclick=senden;
+  $('#datei').onchange=async e=>{const f=e.target.files[0];if(f) einlesen(await f.text());};
+  main.querySelectorAll('[data-weg]').forEach(b=>b.onclick=()=>{
+    if(!confirm(b.textContent+'? Das lässt sich nicht rückgängig machen.')) return;
+    stand.runden=stand.runden.filter(r=>K.stempel(r)!==b.dataset.weg);
+    if(aktiv===b.dataset.weg) aktiv=null;
+    sichern();zeichne();
+  });
+}
+function einst(){
+  const e=stand.einst;
+  main.innerHTML=`<div class="karte"><h1>Einstellungen</h1>
+    <label for="injektion">Tag der Horizontalsperre</label><input id="injektion" type="date" value="${e.injektion}">
+    <label for="gleich">„Etwa gleich“ bis (Punkte)</label><input id="gleich" inputmode="decimal" value="${e.gleich}">
+    <label for="sprung">Hinweis bei Sprung über (Punkte)</label><input id="sprung" inputmode="decimal" value="${e.sprung}">
+    <h2>Messbare Felder</h2><p>Haken weg = wird nicht gemessen (Fenster, Heizung, Möbel). Alte Werte bleiben gespeichert.</p>
+    <table><tr><th>Punkt</th>${K.HOEHEN.map(h=>`<th>${h} cm</th>`).join('')}</tr>${PLAN.punkte.map((_,i)=>`<tr><td>${i+1}</td>${K.HOEHEN.map(h=>`<td><input type="checkbox" class="check" data-k="${K.key(i+1,h)}" aria-label="Punkt ${i+1}, ${h} cm" ${stand.aus[K.key(i+1,h)]?'':'checked'}></td>`).join('')}</tr>`).join('')}</table></div>`;
+  $('#injektion').onchange=x=>{if(x.target.value){e.injektion=x.target.value;sichern();}};
+  for(const id of ['gleich','sprung']) $('#'+id).onchange=x=>{const z=K.parseZahl(x.target.value);if(z.ok&&z.wert!==null){e[id]=z.wert;sichern();}else x.target.value=e[id];};
+  main.querySelectorAll('[data-k]').forEach(c=>c.onchange=()=>{if(c.checked)delete stand.aus[c.dataset.k];else stand.aus[c.dataset.k]=true;sichern();});
+}
+
+function zeichne(nachOben){
+  meldung(gesperrt?'Achtung: Der Speicher ist nicht lesbar. Es wird nichts gespeichert.':'');
+  document.querySelectorAll('#nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.ansicht===ansicht?'page':'false'));
+  ({messen,auswerten,daten,einst})[ansicht]();
+  if(nachOben) scrollTo(0,0);
+}
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{ansicht=b.dataset.ansicht;zeichne(true);});
+zeichne();
+if('serviceWorker' in navigator&&location.protocol!=='file:') navigator.serviceWorker.register('sw.js');
+})();
