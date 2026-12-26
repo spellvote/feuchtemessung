@@ -36,9 +36,4 @@ th,td{border:1px solid var(--rand);padding:4px 6px;text-align:right}
 svg.wand{max-width:520px;margin:10px auto}
 select{max-width:100%}
 .leise{color:var(--leise);margin:0 0 8px;font-size:16px}
-.balken{display:grid;grid-template-columns:74px 1fr 52px;gap:10px;align-items:center;margin:10px 0}
-.balken>span:last-child{text-align:right}
-.spur{display:block;height:36px;border-radius:8px;background:var(--bg);overflow:hidden}
-.spur i{display:block;height:100%;border-radius:8px}
-.spur,.spur i{print-color-adjust:exact;-webkit-print-color-adjust:exact}
 @media print{nav,button{display:none}body{background:#fff}}

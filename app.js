@@ -114,31 +114,6 @@ function fertig(r){
 // Farbe nach den Grenzbereichen aus der Geräteanleitung.
 const farbe=v=>({trocken:'#4caf50',risiko:'#f2c230',nass:'#e0483a'})[K.status(stand,v)];
 const grenzText=()=>{const g=K.grenzen(stand);return `Laut Geräteanleitung für ${g.name}: grün = trocken (unter ${g.trocken}), gelb = Risiko (${g.trocken}–${g.nass}), rot = nass (über ${g.nass}).`;};
-const balken=(titel,unter,wert)=>`<h2>${titel}</h2><p class="leise">${unter}</p>`+[...K.HOEHEN].reverse().map(h=>{
-  const w=wert(h);
-  return `<div class="balken"><span>${h} cm</span><span class="spur">${w.v===null?'':`<i style="width:${Math.max(0,Math.min(w.v,100))}%;background:${farbe(w.v)}"></i>`}</span><span>${w.text}</span></div>`;
-}).join('');
-function kurven(reihen,runden,einheit){
-  const w=600,h=300,l=55,u=40,alle=reihen.flatMap(r=>r.werte).filter(v=>v!==null);
-  if(!alle.length) return '<p>Noch keine Werte.</p>';
-  let min=Math.floor(Math.min(0,...alle)/10)*10, max=Math.ceil(Math.max(0,...alle)/10)*10;
-  if(max-min<20){max+=10;min-=10;}
-  const tag=d=>new Date(d+'T12:00').getTime();
-  const t=runden.map(r=>tag(r.datum)+Number(r.zeit.slice(0,2))*36e5);
-  const t0=Math.min(...t,tag(stand.einst.injektion)), t1=Math.max(...t,tag(stand.einst.injektion));
-  const x=v=>l+(w-l-75)*(t1===t0?.5:(v-t0)/(t1-t0)), y=v=>10+(h-u-10)*(1-(v-min)/(max-min));
-  const art=['','10 5','3 4','14 4 3 4'];
-  let s=[min,(min+max)/2,0,max].map(v=>`<line x1="${l}" x2="${w-10}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rand)" stroke-width="${v===0?2:.5}"/><text x="${l-8}" y="${y(v)+6}" text-anchor="end" font-size="16">${v}</text>`).join('');
-  const xi=x(tag(stand.einst.injektion));
-  s+=`<line x1="${xi}" x2="${xi}" y1="10" y2="${h-u}" stroke="var(--auf)" stroke-width="3"/><text x="${xi+5}" y="24" font-size="15">Sperre</text>`;
-  reihen.forEach((r,n)=>{
-    const p=r.werte.map((v,i)=>v===null?null:[x(t[i]),y(v)]).filter(Boolean);
-    s+=`<polyline points="${p.join(' ')}" fill="none" stroke="var(--blau)" stroke-width="3" stroke-dasharray="${art[n]}"/>`+p.map(([a,b])=>`<circle cx="${a}" cy="${b}" r="4" style="fill:var(--blau)"/>`).join('');
-    if(p.length){const e=p[p.length-1];s+=`<text x="${e[0]+8}" y="${e[1]-6}" font-size="14">${r.name}</text>`;}
-  });
-  s+=`<text x="${l}" y="${h-12}" font-size="16">${deDatum(runden[0].datum)}</text><text x="${w-10}" y="${h-12}" text-anchor="end" font-size="16">${deDatum(runden[runden.length-1].datum)}</text>`;
-  return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${einheit}">${s}</svg><p><small>${einheit}. Linien: ${reihen.map((r,n)=>r.name+' '+['durchgezogen','gestrichelt','gepunktet','Strich-Punkt'][n]).join(', ')}.</small></p>`;
-}
 // Kellerwand im Schnitt, je Messhöhe nach trocken / Risiko / nass gefärbt.
 function wandschnitt(r){
   const p=wahl.wand, innen=[9,10,11,19].includes(p), H=K.HOEHEN;
@@ -188,13 +163,11 @@ function auswerten(){
   const nachher=runden.some(x=>!K.istVorher(stand,x))&&runden.some(x=>K.istVorher(stand,x));
   const mittel=K.HOEHEN.map(x=>({name:x+' cm',werte:runden.map(q=>{const m=K.mittelAenderung(stand,q,x);return m?m.mittel:null;})}));
   const p=wahl.punkt;
-  const gesamt=balken('Durchschnittliche Messwerte nach Wandhöhe','Alle Punkte, gerundet. '+grenzText(),x=>{const m=K.mittelWert(stand,r,x);return m?{v:Math.round(m.mittel),text:Math.round(m.mittel)}:{v:null,text:'–'};});
-  const einzel=balken('Punkt '+p,'Geräteanzeige. Anderen Punkt im Plan antippen.',x=>{const k=K.key(p,x),v=r.werte[k];return !stand.aus[k]&&typeof v==='number'?{v,text:K.fmt(v)}:{v:null,text:'–'};});
   const tabelle=`<table><tr><th>Punkt</th>${K.HOEHEN.map(x=>`<th>${x} cm</th>`).join('')}</tr>${PLAN.punkte.map((_,i)=>`<tr><td>${i+1}</td>${K.HOEHEN.map(x=>{const k=K.key(i+1,x);if(stand.aus[k])return '<td>–</td>';const a=K.veraenderung(stand,r,k),z=vergleich&&a;return `<td class="${z?a.klasse:''}">${zeigeWert(r.werte[k])}${z?' '+{gesunken:'↓',gleich:'=',gestiegen:'↑'}[a.klasse]:''}</td>`;}).join('')}</tr>`).join('')}</table>`;
   main.innerHTML=`<label for="r">Runde</label><select id="r">${runden.map(x=>`<option value="${K.stempel(x)}" ${x===r?'selected':''}>${name(x)}</option>`).join('')}</select>
     <p>Raum: ${esc(r.temp||'–')} °C, Luftfeuchte ${esc(r.rf||'–')} %, Modus: ${esc(r.modus||'–')}</p>
     <div class="zwei"><div class="karte"><div class="reihe">${K.HOEHEN.map(x=>`<button data-h="${x}" aria-pressed="${x===h}">${x} cm</button>`).join('')}</div>${planSvg(marke)}</div>
-    <div><div class="karte">${wandschnitt(r)}</div><div class="karte">${gesamt}</div><div class="karte">${einzel}</div><div class="karte">${summe}</div>
+    <div><div class="karte">${wandschnitt(r)}</div><div class="karte">${summe}</div>
     <div class="karte"><h2>Alle Punkte über die Zeit</h2>${nachher?kurven(mittel,runden,'Mittlere Änderung gegenüber vor der Sperre (unter 0 = gesunken)'):'<p>Erscheint nach der ersten Messung nach der Sperre.</p>'}</div></div></div>
     <div class="karte scroll"><h2>Tabelle ${name(r)}</h2>${tabelle}<div class="reihe"><button id="druck">Drucken</button></div></div>`;
   $('#r').onchange=e=>{wahl.runde=e.target.value;zeichne();};
