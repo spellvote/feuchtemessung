@@ -129,7 +129,9 @@ function wandschnitt(r){
     const lo=n*11.25, mitte=lo+5.6, j=mitte<35?0:mitte<85?1:mitte<135?2:mitte<165?3:-1, oben=y(lo+11.25);
     o+=`<rect x="210" y="${oben}" width="80" height="20.25" fill="${j<0?'#aaa':ton(w[j].v)}" stroke="#666"/><line x1="${n%2?236:264}" x2="${n%2?236:264}" y1="${oben}" y2="${oben+20.25}" stroke="#666"/>`;
   }
-  o+=`<rect x="206" y="${y(20)}" width="88" height="36" fill="none" stroke="#378ADD" stroke-width="4" stroke-dasharray="8 5"/><line x1="210" x2="290" y1="${y(120)}" y2="${y(120)}" stroke="#9b59d0" stroke-width="5" stroke-dasharray="10 6"/>`;
+  // Bohrlöcher der Sperre: Reihe in 20 cm, versetzt dazwischen 7,5 cm tiefer.
+  [[20,[226,250,274]],[12.5,[238,262,286]]].forEach(([cm,xs])=>xs.forEach(x=>{o+=`<circle cx="${x}" cy="${y(cm)}" r="5" fill="#1e88e5" stroke="#fff" stroke-width="1.5"/>`;}));
+  o+=`<line x1="210" x2="290" y1="${y(120)}" y2="${y(120)}" stroke="#9b59d0" stroke-width="5" stroke-dasharray="10 6"/>`;
   H.forEach((h,j)=>{
     const x=w[j], yy=y(h);
     o+=text(0,yy+6,h+' cm')+text(75,yy-7,x.v===null?'–':p?K.fmt(x.v):Math.round(x.v),20,'font-weight="700"')
@@ -141,7 +143,7 @@ function wandschnitt(r){
   const gegen=(w.find(x=>x.gegen)||{}).gegen;
   return `<h2>Feuchte an der Wand</h2><label for="wand">Messpunkt</label><select id="wand"><option value="0">Durchschnitt aller Punkte</option>${PLAN.punkte.map((_,i)=>`<option value="${i+1}" ${p===i+1?'selected':''}>Punkt ${i+1}${[9,10,11,19].includes(i+1)?' (Innenwand)':''}</option>`).join('')}</select>
     <svg class="wand" viewBox="0 0 430 382" role="img" aria-label="Wandschnitt: ${H.map((h,j)=>h+' cm '+(w[j].v===null?'kein Wert':K.fmt(w[j].v))+(w[j].klasse?' '+w[j].klasse:'')).join(', ')}">${o}</svg>
-    <p class="leise">${gegen?'Die Pfeile vergleichen mit: '+(gegen==='letzte Messung'?'der letzten Messung':'den Werten vor der Sperre')+'.':'Noch keine frühere Messung zum Vergleichen.'} ${grenzText()} Richtwerte, kein Gutachten. Grau = nicht gemessen. Blau gestrichelt = Sperre, violett = UV-Linie.</p>`;
+    <p class="leise">${gegen?'Die Pfeile vergleichen mit: '+(gegen==='letzte Messung'?'der letzten Messung':'den Werten vor der Sperre')+'.':'Noch keine frühere Messung zum Vergleichen.'} ${grenzText()} Richtwerte, kein Gutachten. Grau = nicht gemessen. Blaue Punkte = Bohrlöcher der Sperre (20 und 12,5 cm, versetzt), violett = UV-Linie.</p>`;
 }
 function auswerten(){
   const runden=K.sortiert(stand.runden);
