@@ -39,27 +39,37 @@ function messen(){
   const r=aktiv&&runde();
   if(!r) return start();
   if(punkt>K.PUNKTE) return fertig(r);
+  const diktat=!!stand.einst.diktieren;
+  const lesen=t=>K.parseZahl(diktat?K.ausDiktat(t):t);
   const felder=K.HOEHEN.map(h=>{
     const k=K.key(punkt,h), v=r.werte[k];
     if(stand.aus[k]) return `<div class="feld"><span>${h} cm</span><span>– ausgeschaltet</span><span></span></div>`;
     const alt=K.vorherigerWert(stand,r,k), hin=K.auffaellig(stand,r,k);
     return `<div class="feld"><label for="f${h}">${h} cm</label>${v==='x'
       ?`<span>ging heute nicht</span><button data-doch="${k}">doch messen</button>`
-      :`<input id="f${h}" data-k="${k}" inputmode="decimal" autocomplete="off" value="${v===undefined?'':K.fmt(v)}"><button data-nicht="${k}">geht heute nicht</button>`}
+      :`<input id="f${h}" data-k="${k}" inputmode="${diktat?'text':'decimal'}" autocomplete="off" autocorrect="off" value="${v===undefined?'':K.fmt(v)}"><button data-nicht="${k}">geht heute nicht</button>`}
       <small></small><small>${alt===null?'':'zuletzt '+K.fmt(alt)}</small><span></span>
       <p class="hinweis" id="h${h}" aria-live="polite">${hin?esc(hin):''}</p></div>`;
   }).join('');
-  main.innerHTML=`<div class="zwei"><div class="karte"><div>Runde ${name(r)}</div><h1>Messpunkt ${punkt} <small>von ${K.PUNKTE}</small></h1>${felder}
+  main.innerHTML=`<div class="zwei"><div class="karte"><div>Runde ${name(r)}</div><h1>Messpunkt ${punkt} <small>von ${K.PUNKTE}</small></h1>
+    <div class="reihe"><button id="diktat" aria-pressed="${diktat}">🎤 Diktieren: ${diktat?'an':'aus'}</button></div>
+    ${diktat?'<p class="leise">Feld antippen, dann das Mikrofon auf der Tastatur. Wert danach ansehen.</p>':''}${felder}
     <div class="reihe"><button id="zurueck">Zurück</button><button id="weiter" class="haupt">${punkt===K.PUNKTE?'Fertig':'Weiter'}</button></div></div>
     <div class="karte">${planSvg(p=>({farbe:p===punkt?'var(--auf)':'var(--karte)'}),true)}<div class="reihe"><button id="ende">Zur Rundenliste</button></div></div></div>`;
+  $('#diktat').onclick=()=>{stand.einst.diktieren=!diktat;sichern();zeichne();};
+  // Beim Diktieren den alten Inhalt markieren, damit nichts angehängt wird.
+  if(diktat) main.querySelectorAll('input[data-k]').forEach(i=>i.onfocus=()=>i.select());
   main.querySelectorAll('input[data-k]').forEach(i=>i.oninput=()=>{
-    const e=K.parseZahl(i.value), k=i.dataset.k, hin=$('#h'+k.split('-')[1]);
+    const e=lesen(i.value), k=i.dataset.k, hin=$('#h'+k.split('-')[1]);
     if(!e.ok){delete r.werte[k];hin.textContent='Keine gültige Zahl – nicht gespeichert';}
     else{ if(e.wert===null) delete r.werte[k]; else r.werte[k]=e.wert; hin.textContent=''; }
     sichern();
   });
   main.querySelectorAll('input[data-k]').forEach(i=>i.onchange=()=>{
-    if(K.parseZahl(i.value).ok) $('#h'+i.dataset.k.split('-')[1]).textContent=K.auffaellig(stand,r,i.dataset.k)||'';
+    const e=lesen(i.value);
+    // Nach dem Diktieren zeigen, was gespeichert wurde.
+    if(diktat&&e.ok&&e.wert!==null) i.value=K.fmt(e.wert);
+    if(e.ok) $('#h'+i.dataset.k.split('-')[1]).textContent=K.auffaellig(stand,r,i.dataset.k)||'';
   });
   main.querySelectorAll('[data-nicht]').forEach(b=>b.onclick=()=>{
     const k=b.dataset.nicht;

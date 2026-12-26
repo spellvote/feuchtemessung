@@ -21,6 +21,8 @@ function parseZahl(s){
   if(!/^\d{1,3}([.,]\d+)?$/.test(t)) return {ok:false,wert:null};
   return {ok:true,wert:Number(t.replace(',','.'))};
 }
+// Diktiertes glätten: "67 Komma 5." wird "67,5". Alles Unklare bleibt ungültig.
+const ausDiktat=s=>String(s).trim().replace(/\s*komma\s*/i,',').replace(/\s*([.,])\s*/g,'$1').replace(/[.,]$/,'');
 const stempel=r=>r.datum+' '+r.zeit;
 const sortiert=runden=>[...runden].sort((a,b)=>stempel(a).localeCompare(stempel(b)));
 const istVorher=(s,r)=>r.datum<s.einst.injektion;
@@ -147,6 +149,6 @@ function zusammen(stand,neu){
   s.runden=sortiert(s.runden);
   return {stand:s,konflikte,neueRunden,ergaenzt};
 }
-const K={GRENZEN,grenzen,status,PUNKTE,HOEHEN,key,alleKeys,fmt,neuerStand,parseZahl,stempel,sortiert,istVorher,ausgangswert,veraenderung,mittelAenderung,mittelWert,wandwert,vorherigerWert,auffaellig,fehlend,zuCsv,ausCsv,zusammen};
+const K={GRENZEN,grenzen,status,PUNKTE,HOEHEN,key,alleKeys,fmt,neuerStand,parseZahl,ausDiktat,stempel,sortiert,istVorher,ausgangswert,veraenderung,mittelAenderung,mittelWert,wandwert,vorherigerWert,auffaellig,fehlend,zuCsv,ausCsv,zusammen};
 if(typeof module!=='undefined') module.exports=K; else window.K=K;
 })();
