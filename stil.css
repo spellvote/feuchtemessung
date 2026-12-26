@@ -44,4 +44,5 @@ svg.raum{width:100%;height:auto;touch-action:pan-y;cursor:grab}
 #raum .stand{font-weight:700;font-size:20px}
 @media(max-width:759px){.zwei>.links{display:contents}.raumkarte{order:1}}
 .zwei>*{min-width:0}
-@media(min-width:760px){#raum .regler{display:grid;grid-template-columns:1fr 1fr;gap:14px}svg.raum{max-height:340px;margin:auto}#raum button{min-height:0;padding:6px}}
+@media(prefers-reduced-motion:no-preference){svg.raum polygon{transition:fill 1s,stroke 1s}}
+@media(min-width:760px){svg.raum{max-height:340px;margin:auto}#raum button{min-height:0;padding:6px}}

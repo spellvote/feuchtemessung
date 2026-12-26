@@ -3,10 +3,33 @@
 (()=>{
 // Wände: x1, y1, x2, y2, Richtung in den Raum (0,0 = Trennwand, von beiden Seiten sichtbar)
 const WAENDE=[[272,486,655,486,0,1],[655,486,655,825,-1,0],[655,825,655,1106,-1,0],[655,1106,272,1106,0,-1],[452,825,655,825,0,0],[272,825,325,825,0,0],[272,610,272,825,1,0],[272,825,272,1106,1,0]];
-const Z=[0,25,40,85,135,165,200];   // Bandgrenzen in cm (Raumhöhe 2 m); über 165 ohne Messung
-const blick={dreh:25,kipp:55,bild:0,laeuft:!(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches)};
+const H=[20,30,50,120,150];           // Messhöhen in cm
+const HOCH=200, OBEN=165;             // Raumhöhe; darüber ohne Messung
+const STUFEN=['#4caf50','#f2c230','#e0483a'], GRAU='#8a8a8a', KIPP=55;
+const blick={dreh:25,bild:0,laeuft:!(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches)};
 let uhr=null;
 
+// Die beiden Nachbarn von x in [[name, stelle], …] mit ihren Anteilen; außerhalb zählt der Rand allein.
+function anteil(liste,x){
+  if(!liste.length) return [];
+  const i=liste.findIndex(q=>q[1]>=x);
+  if(i===0||i<0){const q=liste[i<0?liste.length-1:0];return [[q[0],1],[q[0],0]];}
+  const [a,b]=[liste[i-1],liste[i]], w=(x-a[1])/(b[1]-a[1]);
+  return [[a[0],1-w],[b[0],w]];
+}
+const hoehenAnteil=z=>anteil(H.map((h,j)=>[j,h]),z);
+// Mischt die Stufen (0 grün, 1 gelb, 2 rot) der Nachbarn. Ist die nächste Messstelle leer, bleibt es grau.
+function mische(stufeVon,xs,ys){
+  const naechster=l=>l.reduce((a,b)=>b[1]>a[1]?b:a)[0];
+  if(!xs.length||stufeVon(naechster(xs),naechster(ys))===null) return null;
+  let summe=0,gewicht=0;
+  xs.forEach(([p,gx])=>ys.forEach(([j,gy])=>{const s=stufeVon(p,j);if(s!==null&&gx*gy>0){summe+=s*gx*gy;gewicht+=gx*gy;}}));
+  return summe/gewicht;
+}
+function farbton(s){
+  const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), i=Math.min(1,Math.floor(s)), a=rgb(STUFEN[i]), b=rgb(STUFEN[i+1]);
+  return `rgb(${a.map((v,k)=>Math.round(v+(b[k]-v)*(s-i))).join(',')})`;
+}
 // Zerlegt die Wände in kurze Stücke; jedes gehört zum nächstgelegenen Messpunkt derselben Wand.
 function stuecke(punkte){
   const aus=[];
@@ -16,8 +39,11 @@ function stuecke(punkte){
       .filter(q=>q.d<2&&q.t>=0&&q.t<=L).sort((a,b)=>a.t-b.t);
     const schnitt=[0,...auf.slice(1).map((q,i)=>(q.t+auf[i].t)/2),L];
     for(let i=0;i<schnitt.length-1;i++){
-      const n=Math.ceil((schnitt[i+1]-schnitt[i])/45), bei=k=>{const t=schnitt[i]+(schnitt[i+1]-schnitt[i])*k/n;return [x1+ux*t,y1+uy*t];};
-      for(let k=0;k<n;k++) aus.push({a:bei(k),b:bei(k+1),n:[nx,ny],p:auf[i]?auf[i].nr:0});
+      const n=Math.ceil((schnitt[i+1]-schnitt[i])/22), bei=k=>{const t=schnitt[i]+(schnitt[i+1]-schnitt[i])*k/n;return [x1+ux*t,y1+uy*t];};
+      for(let k=0;k<n;k++){
+        const t=schnitt[i]+(schnitt[i+1]-schnitt[i])*(k+.5)/n;
+        aus.push({a:bei(k),b:bei(k+1),n:[nx,ny],p:auf[i]?auf[i].nr:0,nb:anteil(auf.map(q=>[q.nr,q.t]),t)});
+      }
     }
   });
   return aus;
@@ -30,31 +56,37 @@ function zeige(el,punkte,bilder){
   const viele=bilder.length>1;
   blick.bild%=bilder.length;
   el.innerHTML=`<p class="stand"></p>`+(viele?`<div class="reihe"><button id="lauf"></button></div>`:'')
-    +`<div class="regler"><div><label for="dreh">Drehen</label><input type="range" id="dreh" min="-180" max="180" step="5" value="${blick.dreh}"></div>
-    <div>    <label for="kipp">Von oben ansehen</label><input type="range" id="kipp" min="20" max="90" step="5" value="${blick.kipp}"></div></div>
+    +`<label for="dreh">Drehen</label><input type="range" id="dreh" min="-180" max="180" step="5" value="${blick.dreh}">
     <svg class="raum" viewBox="130 0 420 460" role="img" aria-label="3D-Modell von Büro und Gästezimmer"></svg>`;
-  const svg=el.querySelector('svg'), dreh=el.querySelector('#dreh'), kipp=el.querySelector('#kipp'), teile=stuecke(punkte);
+  const svg=el.querySelector('svg'), dreh=el.querySelector('#dreh'), teile=stuecke(punkte);
+  const stufe=(p,j)=>{const f=bilder[blick.bild].farbe(p,j);return f?STUFEN.indexOf(f):null;};
+  // Höhenstreifen: je 10 cm, oberhalb der letzten Messhöhe ein grauer Streifen.
+  const reihen=[];for(let z=0;z<OBEN;z+=11) reihen.push([z,Math.min(z+11,OBEN)]);
+  reihen.push([OBEN,HOCH]);
+  const zellen=teile.flatMap(q=>reihen.map(([u,o])=>({q,u,o,y:hoehenAnteil((u+o)/2)})));
+  const ton=c=>{const s=c.u<OBEN?mische(stufe,c.q.nb,c.y):null;return s===null?GRAU:farbton(s);};
+  const stand=()=>{el.querySelector('.stand').textContent=bilder[blick.bild].name+(viele?` (${blick.bild+1} von ${bilder.length})`:'');};
+  // Nächste Runde: nur umfärben, damit die Farben weich überblenden (siehe transition in stil.css).
+  const faerbe=()=>{svg.querySelectorAll('[data-z]').forEach(e=>{const f=ton(zellen[e.dataset.z]);e.style.fill=f;e.style.stroke=f;});stand();};
   const male=()=>{
-    blick.dreh=+dreh.value; blick.kipp=+kipp.value;
-    const a=blick.dreh*Math.PI/180, t=blick.kipp*Math.PI/180, c=Math.cos(a), s=Math.sin(a);
+    blick.dreh=+dreh.value;
+    const a=blick.dreh*Math.PI/180, t=KIPP*Math.PI/180, c=Math.cos(a), s=Math.sin(a);
     const rot=(x,y)=>[(x-463)*c-(y-796)*s,(x-463)*s+(y-796)*c];
     const pr=(x,y,z)=>{const [X,Y]=rot(x,y);return [340+X*.56,250+(Y*Math.sin(t)-z*.8*Math.cos(t))*.56];};
-    const flaeche=(ecken,f,o)=>`<polygon points="${ecken.map(e=>e.map(v=>v.toFixed(1)).join(',')).join(' ')}" fill="${f}" fill-opacity="${o}" stroke="${f}" stroke-opacity="${o}" stroke-width=".6"/>`;
-    let o=flaeche([[272,486],[655,486],[655,1106],[272,1106]].map(p=>pr(...p,0)),'#8a8a8a',.15);
+    const ecken=e=>e.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ');
+    let o=`<polygon points="${ecken([[272,486],[655,486],[655,1106],[272,1106]].map(p=>pr(...p,0)))}" fill="${GRAU}" fill-opacity=".15"/>`;
     // Von hinten nach vorn zeichnen; Wände, die man von außen sieht, werden durchsichtig.
-    teile.map(q=>({q,tiefe:rot((q.a[0]+q.b[0])/2,(q.a[1]+q.b[1])/2)[1],deck:!q.n[0]&&!q.n[1]?.8:q.n[0]*s+q.n[1]*c<-.05?.18:1}))
-      .sort((u,v)=>u.tiefe-v.tiefe).forEach(({q,deck})=>{
-        for(let h=0;h<6;h++){
-          const f=q.p&&h<5?bilder[blick.bild].farbe(q.p,h):null;
-          o+=flaeche([pr(...q.a,Z[h]),pr(...q.b,Z[h]),pr(...q.b,Z[h+1]),pr(...q.a,Z[h+1])],f||'#8a8a8a',h===5?deck*.35:deck);
-        }
+    zellen.map((z,nr)=>({z,nr,tiefe:rot((z.q.a[0]+z.q.b[0])/2,(z.q.a[1]+z.q.b[1])/2)[1],deck:!z.q.n[0]&&!z.q.n[1]?1:z.q.n[0]*s+z.q.n[1]*c<-.05?.18:1}))
+      .sort((u,v)=>u.tiefe-v.tiefe||u.nr-v.nr).forEach(({z,nr,deck})=>{
+        const f=ton(z), {a,b}=z.q;
+        // Ein Rand in Flächenfarbe schließt die Fugen; bei durchsichtigen Wänden gäbe er ein Gitter.
+        o+=`<polygon data-z="${nr}" points="${ecken([pr(...a,z.u),pr(...b,z.u),pr(...b,z.o),pr(...a,z.o)])}" style="fill:${f};stroke:${f}" fill-opacity="${z.u<OBEN?deck:deck*.35}" stroke-opacity="${deck===1&&z.u<OBEN?1:0}" stroke-width=".8"/>`;
       });
     punkte.forEach((p,i)=>{const [x,y]=pr(...p,225);o+=`<circle cx="${x}" cy="${y}" r="11" style="fill:var(--karte);stroke:var(--text)"/><text x="${x}" y="${y+5}" text-anchor="middle" font-size="14">${i+1}</text>`;});
     [['Büro',650],['Gästezimmer',925]].forEach(([n,y])=>{const [x,yy]=pr(450,y,0);o+=`<text x="${x}" y="${yy}" text-anchor="middle" font-size="18">${n}</text>`;});
-    svg.innerHTML=o;
-    el.querySelector('.stand').textContent=bilder[blick.bild].name+(viele?` (${blick.bild+1} von ${bilder.length})`:'');
+    svg.innerHTML=o;stand();
   };
-  dreh.oninput=kipp.oninput=male;
+  dreh.oninput=male;
   const lauf=el.querySelector('#lauf');
   const takt=()=>{
     clearInterval(uhr);
@@ -62,7 +94,7 @@ function zeige(el,punkte,bilder){
     lauf.textContent=blick.laeuft?'⏸ Anhalten':'▶ Abspielen';
     if(blick.laeuft) uhr=setInterval(()=>{
       if(!el.isConnected) return clearInterval(uhr);
-      blick.bild=(blick.bild+1)%bilder.length;male();
+      blick.bild=(blick.bild+1)%bilder.length;faerbe();
     },2000);
   };
   if(viele) lauf.onclick=()=>{blick.laeuft=!blick.laeuft;takt();};
@@ -73,6 +105,6 @@ function zeige(el,punkte,bilder){
   svg.onpointermove=e=>{if(zuletzt===null)return;dreh.value=((+dreh.value+(e.clientX-zuletzt)*.6+900)%360)-180;zuletzt=e.clientX;male();};
   male();takt();
 }
-const R={Z,stuecke,zeige};
+const R={stuecke,mische,farbton,hoehenAnteil,zeige};
 if(typeof module!=='undefined') module.exports=R; else window.Raum=R;
 })();
