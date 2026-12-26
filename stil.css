@@ -47,3 +47,6 @@ svg.raum{width:100%;height:auto;touch-action:pan-y;cursor:grab}
 @media(prefers-reduced-motion:no-preference){svg.raum polygon{transition:fill 1s,stroke 1s}}
 @media(min-width:760px){svg.raum{max-height:340px;margin:auto}#raum button{min-height:0;padding:6px}}
 #raum .haken{display:flex;gap:10px;align-items:center;margin-top:8px}#raum .haken input{width:24px;height:24px;flex:none;margin:0}
+a.knopf{display:block;text-align:center;color:var(--text);background:var(--karte);border:1px solid var(--rand);border-radius:10px;padding:10px 14px;text-decoration:none}
+@media print{:root{--bg:#fff;--karte:#fff;--text:#000;--leise:#333;--rand:#777}.reihe{display:none}.bericht{padding:0;overflow:visible}.bericht table{font-size:11px}.bericht,.bericht p{font-size:12px}.bericht h1{font-size:20px}.bericht h2{font-size:15px;break-after:avoid}.bericht tr{break-inside:avoid}}
+.bericht table{font-size:14px}.bericht th,.bericht td{padding:3px 2px;white-space:nowrap}@media(max-width:500px){.bericht table{font-size:12px}}

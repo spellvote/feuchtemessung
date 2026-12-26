@@ -211,22 +211,31 @@ function auswerten(){
   const mittel=K.HOEHEN.map(x=>({name:x+' cm',werte:runden.map(q=>{const m=K.mittelAenderung(stand,q,x);return m?m.mittel:null;})}));
   const p=wahl.punkt;
   const tabelle=`<table><tr><th>Punkt</th>${K.HOEHEN.map(x=>`<th>${x} cm</th>`).join('')}</tr>${PLAN.punkte.map((_,i)=>`<tr><td>${i+1}</td>${K.HOEHEN.map(x=>{const k=K.key(i+1,x);if(stand.aus[k])return '<td>–</td>';const a=K.veraenderung(stand,r,k),z=vergleich&&a;return `<td class="${z?a.klasse:''}">${zeigeWert(r.werte[k])}${z?' '+{gesunken:'↓',gleich:'=',gestiegen:'↑'}[a.klasse]:''}</td>`;}).join('')}</tr>`).join('')}</table>`;
-  main.innerHTML=`<label for="r">Runde</label><select id="r">${runden.map(x=>`<option value="${K.stempel(x)}" ${x===r?'selected':''}>${name(x)}</option>`).join('')}</select>
+  const klima=[['Luft','rf'],['°C','temp']].map(([n,feld])=>({name:n,werte:runden.map(q=>{const z=K.parseZahl(q[feld]??'');return z.ok?z.wert:null;})}));
+  const klimaKarte=klima.some(x=>x.werte.some(v=>v!==null))?`<div class="karte"><h2>Raumklima über die Zeit</h2>${kurven(klima,runden,'Luftfeuchte in % und Raumtemperatur in °C')}</div>`:'';
+  main.innerHTML=`<div class="reihe"><button id="bericht">Bericht zum Drucken</button></div><label for="r">Runde</label><select id="r">${runden.map(x=>`<option value="${K.stempel(x)}" ${x===r?'selected':''}>${name(x)}</option>`).join('')}</select>
     <p>Raum: ${esc(r.temp||'–')} °C, Luftfeuchte ${esc(r.rf||'–')} %</p>
     <div class="zwei"><div class="links"><div class="karte"><div class="reihe hoehen">${K.HOEHEN.map(x=>`<button data-h="${x}" aria-pressed="${x===h}">${x} cm</button>`).join('')}</div>${planSvg(marke)}</div>
     <div class="karte raumkarte"><h2>3D-Ansicht der Räume</h2><div id="raum"></div><p class="leise">Schematisch (2 m hoch, Länge und Breite geschätzt). Farben wie beim Wandschnitt. Schraffiert = aus Nachbarwerten geschätzt, kein Messwert. Grau = nicht gemessen.</p></div></div>
     <div><div class="karte">${wandschnitt(r)}</div><div class="karte">${summe}</div>
-    <div class="karte"><h2>Alle Punkte über die Zeit</h2>${nachher?kurven(mittel,runden,'Mittlere Änderung gegenüber vor der Sperre (unter 0 = gesunken)'):'<p>Erscheint nach der ersten Messung nach der Sperre.</p>'}</div></div></div>
+    <div class="karte"><h2>Alle Punkte über die Zeit</h2>${nachher?kurven(mittel,runden,'Mittlere Änderung gegenüber vor der Sperre (unter 0 = gesunken)'):'<p>Erscheint nach der ersten Messung nach der Sperre.</p>'}</div>${klimaKarte}</div></div>
     <div class="karte scroll"><h2>Tabelle ${name(r)}</h2>${tabelle}<div class="reihe"><button id="druck">Drucken</button></div></div>`;
   $('#r').onchange=e=>{wahl.runde=e.target.value;zeichne();};
   main.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{wahl.hoehe=Number(b.dataset.h);zeichne();});
   $('#druck').onclick=()=>print();
+  $('#bericht').onclick=()=>{ansicht='bericht';zeichne(true);};
   Raum.zeige($('#raum'),PLAN.punkte,K.ablauf(stand).map(b=>({
     name:b.datum?deDatum(b.datum):'Vor der Sperre',
     farbe:(p,j)=>{const k=K.key(p,K.HOEHEN[j]),v=b.werte[k];return !stand.aus[k]&&typeof v==='number'?farbe(v):null;}
   })));
   $('#wand').onchange=e=>{wahl.wand=Number(e.target.value);if(wahl.wand)wahl.punkt=wahl.wand;zeichne();};
   beiPunkt(n=>{wahl.punkt=wahl.wand=n;zeichne();});
+}
+
+function bericht(){
+  main.innerHTML=`<div class="reihe"><button id="drucken" class="haupt">Drucken / als PDF</button><button id="zurueck">Zurück</button></div><div class="karte scroll bericht">${Bericht.html(K,stand,new Date().toLocaleDateString('sv'))}</div>`;
+  $('#drucken').onclick=()=>print();
+  $('#zurueck').onclick=()=>{ansicht='auswerten';zeichne(true);};
 }
 
 /* Daten */
@@ -258,6 +267,7 @@ function einlesen(text){
 function daten(){
   main.innerHTML=`<div class="karte"><h1>Daten</h1><p>Die Werte liegen nur auf diesem Gerät. Nach jeder Runde sichern!</p>
     <div class="reihe"><button id="send" class="haupt">Senden / Sichern</button></div>
+    <p><a class="knopf" href="erinnerung.ics" target="_blank">Monatliche Erinnerung in den Kalender</a></p>
     <label for="datei">Datei einlesen</label><input id="datei" type="file" accept=".csv,text/csv">
     <h2>Runde löschen</h2>${K.sortiert(stand.runden).map(r=>`<div class="reihe"><button data-weg="${K.stempel(r)}">${name(r)} löschen</button></div>`).join('')||'<p>Keine Runden.</p>'}</div>`;
   $('#send').onclick=senden;
@@ -289,7 +299,7 @@ function einst(){
 function zeichne(nachOben){
   meldung(gesperrt?'Achtung: Der Speicher ist nicht lesbar. Es wird nichts gespeichert.':'');
   document.querySelectorAll('#nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.ansicht===ansicht?'page':'false'));
-  ({messen,auswerten,daten,einst})[ansicht]();
+  ({messen,auswerten,bericht,daten,einst})[ansicht]();
   if(nachOben) scrollTo(0,0);
 }
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{ansicht=b.dataset.ansicht;zeichne(true);});
