@@ -118,12 +118,13 @@ const grenzText=()=>{const g=K.grenzen(stand);return `Laut Geräteanleitung für
 function wandschnitt(r){
   const p=wahl.wand, innen=[9,10,11,19].includes(p), H=K.HOEHEN;
   const w=H.map(h=>K.wandwert(stand,r,p,h));
+  const erdVon=stand.einst.erdVon??100, erdBis=stand.einst.erdBis??105;
   // Durchschnitt wird gerundet angezeigt, also auch gerundet eingestuft.
   if(!p) w.forEach(x=>{if(x.v!==null) x.v=Math.round(x.v);});
   const ton=v=>v===null?'#999':farbe(v);
   const y=cm=>350-cm*1.8, text=(x,yy,t,g=17,mehr='')=>`<text x="${x}" y="${yy}" font-size="${g}" ${mehr}>${t}</text>`;
   let o=text(0,32,'Keller innen')+text(300,32,innen?'Innenraum':'Außenbereich');
-  if(!innen) o+=`<rect x="290" y="${y(120)}" width="140" height="${350-y(120)}" fill="#66523a"/>`+text(300,y(120)-8,'Erdreichhöhe',16)+text(322,y(60),'Erdreich',20,'style="fill:#fff"');
+  if(!innen) o+=`<rect x="290" y="${y(erdBis)}" width="140" height="${y(erdVon)-y(erdBis)}" fill="#66523a" fill-opacity=".5"/><rect x="290" y="${y(erdVon)}" width="140" height="${350-y(erdVon)}" fill="#66523a"/>`+text(294,y(erdBis)-8,`ca. ${erdVon}–${erdBis} cm`,16)+text(322,y(60),'Erdreich',20,'style="fill:#fff"');
   for(let n=0;n<16;n++){
     const lo=n*11.25, mitte=lo+5.6, j=mitte<35?0:mitte<85?1:mitte<135?2:mitte<165?3:-1, oben=y(lo+11.25);
     o+=`<rect x="210" y="${oben}" width="80" height="20.25" fill="${j<0?'#aaa':ton(w[j].v)}" stroke="#666"/><line x1="${n%2?236:264}" x2="${n%2?236:264}" y1="${oben}" y2="${oben+20.25}" stroke="#666"/>`;
@@ -221,6 +222,8 @@ function einst(){
   const e=stand.einst;
   main.innerHTML=`<div class="karte"><h1>Einstellungen</h1>
     <label for="material">Material der Messwand (für die Farben)</label><select id="material">${Object.entries(K.GRENZEN).map(([k,g])=>`<option value="${k}" ${g===K.grenzen(stand)?'selected':''}>${g.name}</option>`).join('')}</select>
+    <label for="erdVon">Erdreich außen, von (cm)</label><input id="erdVon" inputmode="decimal" value="${e.erdVon??100}">
+    <label for="erdBis">Erdreich außen, bis (cm)</label><input id="erdBis" inputmode="decimal" value="${e.erdBis??105}">
     <label for="injektion">Tag der Horizontalsperre</label><input id="injektion" type="date" value="${e.injektion}">
     <label for="gleich">„Etwa gleich“ bis (Punkte)</label><input id="gleich" inputmode="decimal" value="${e.gleich}">
     <label for="sprung">Hinweis bei Sprung über (Punkte)</label><input id="sprung" inputmode="decimal" value="${e.sprung}">
@@ -228,7 +231,7 @@ function einst(){
     <table><tr><th>Punkt</th>${K.HOEHEN.map(h=>`<th>${h} cm</th>`).join('')}</tr>${PLAN.punkte.map((_,i)=>`<tr><td>${i+1}</td>${K.HOEHEN.map(h=>`<td><input type="checkbox" class="check" data-k="${K.key(i+1,h)}" aria-label="Punkt ${i+1}, ${h} cm" ${stand.aus[K.key(i+1,h)]?'':'checked'}></td>`).join('')}</tr>`).join('')}</table></div>`;
   $('#material').onchange=x=>{e.material=x.target.value;sichern();};
   $('#injektion').onchange=x=>{if(x.target.value){e.injektion=x.target.value;sichern();}};
-  for(const id of ['gleich','sprung']) $('#'+id).onchange=x=>{const z=K.parseZahl(x.target.value);if(z.ok&&z.wert!==null){e[id]=z.wert;sichern();}else x.target.value=e[id];};
+  for(const id of ['gleich','sprung','erdVon','erdBis']) $('#'+id).onchange=x=>{const z=K.parseZahl(x.target.value);if(z.ok&&z.wert!==null){e[id]=z.wert;sichern();}else x.target.value=e[id]??(id==='erdBis'?105:100);};
   main.querySelectorAll('[data-k]').forEach(c=>c.onchange=()=>{if(c.checked)delete stand.aus[c.dataset.k];else stand.aus[c.dataset.k]=true;sichern();});
 }
 
