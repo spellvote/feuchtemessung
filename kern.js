@@ -2,7 +2,14 @@
 // Reine Rechen- und Dateilogik, ohne Oberfläche.
 (function(){
 const PUNKTE=19, HOEHEN=[20,30,50,120,150];
-const KOPF=['Datum','Uhrzeit','Raumtemperatur','Luftfeuchte','Messgerät','Messmodus','Messpunkt','20 cm','30 cm','50 cm','120 cm','150 cm'];
+const KOPF=['Datum','Uhrzeit','Raumtemperatur','Luftfeuchte','Messgerät','Messmodus','Messpunkt','20 cm','30 cm','50 cm','120 cm','150 cm','Bemerkung'];
+// Wörter zum Antippen; alles andere in der Bemerkung ist freier Text.
+const UMSTAENDE=['Heizung an','Regen','Schnee','Frost','Tauwetter','Hitze','viel gelüftet','Wäsche im Raum','Putz blüht','Schimmel oder Geruch'];
+function bemerkungTeile(b){
+  const teile=String(b||'').split(', ').filter(Boolean);
+  return {woerter:UMSTAENDE.filter(w=>teile.includes(w)),text:teile.filter(t=>!UMSTAENDE.includes(t)).join(', ')};
+}
+const bemerkungBauen=(woerter,text)=>[...UMSTAENDE.filter(w=>woerter.includes(w)),text.trim()].filter(Boolean).join(', ');
 const FELDER=['datum','zeit','temp','rf','geraet','modus'];
 const key=(p,h)=>p+'-'+h;
 const alleKeys=()=>{const a=[];for(let p=1;p<=PUNKTE;p++)for(const h of HOEHEN)a.push(key(p,h));return a;};
@@ -84,7 +91,7 @@ function zuCsv(s){
   const z=[KOPF];
   for(const r of sortiert(s.runden))
     for(let p=1;p<=PUNKTE;p++)
-      z.push([...FELDER.map(f=>String(r[f]??'')),String(p),...HOEHEN.map(h=>{const v=r.werte[key(p,h)];return zahl(v)?String(v).replace('.',','):v||'';})]);
+      z.push([...FELDER.map(f=>String(r[f]??'')),String(p),...HOEHEN.map(h=>{const v=r.werte[key(p,h)];return zahl(v)?String(v).replace('.',','):v||'';}),String(r.bemerkung||'')]);
   z.push(['#aus',Object.keys(s.aus).filter(k=>s.aus[k]).join(',')]);
   return '\ufeff'+z.map(x=>x.map(zelle).join(';')).join('\r\n')+'\r\n';
 }
@@ -112,6 +119,7 @@ function ausCsv(text){
   const runden=new Map(), aus={};
   // Spalten nach Überschrift suchen: ältere Dateien haben noch keine 30 cm.
   const spalte=HOEHEN.map(h=>zeilen[0].indexOf(h+' cm'));
+  const bem=zeilen[0].indexOf('Bemerkung');
   zeilen.slice(1).forEach((z,i)=>{
     const fehler=t=>{throw new Error('Zeile '+(i+2)+': '+t);};
     if(z[0]==='#aus'){(z[1]||'').split(',').filter(k=>alleKeys().includes(k)).forEach(k=>aus[k]=true);return;}
@@ -119,6 +127,7 @@ function ausCsv(text){
     const kopf={};FELDER.forEach((f,n)=>kopf[f]=z[n]||'');
     kopf.datum=datum(kopf.datum)||fehler('Datum unlesbar');
     kopf.zeit=kopf.zeit.replace(/^(\d{1,2}:\d{2}):\d{2}$/,'$1').replace(/^(\d):/,'0$1:');
+    if(z[bem]) kopf.bemerkung=z[bem];
     const p=Number(z[6]);
     if(!Number.isInteger(p)||p<1||p>PUNKTE) fehler('Messpunkt unbekannt');
     const id=stempel(kopf);
@@ -141,6 +150,8 @@ function zusammen(stand,neu){
     const da=s.runden.find(x=>stempel(x)===stempel(r));
     if(!da){s.runden.push(JSON.parse(JSON.stringify(r)));neueRunden++;continue;}
     FELDER.forEach(f=>{if(!da[f]) da[f]=r[f];});
+    const a=da.bemerkung||'', b=r.bemerkung||'';
+    if(b&&!a.includes(b)) da.bemerkung=!a||b.includes(a)?b:a+', '+b;
     for(const [k,v] of Object.entries(r.werte)){
       if(da.werte[k]===undefined){da.werte[k]=v;ergaenzt++;}
       else if(da.werte[k]!==v) konflikte.push({datum:r.datum,zeit:r.zeit,key:k,hier:da.werte[k],datei:v});
@@ -156,6 +167,6 @@ function ablauf(s){
   const nachher=sortiert(s.runden).filter(r=>!istVorher(s,r)).map(r=>({datum:r.datum,werte:r.werte}));
   return s.runden.some(r=>istVorher(s,r))?[{datum:null,werte:vorher},...nachher]:nachher;
 }
-const K={ablauf,GRENZEN,grenzen,status,PUNKTE,HOEHEN,key,alleKeys,fmt,neuerStand,parseZahl,ausDiktat,stempel,sortiert,istVorher,ausgangswert,veraenderung,mittelAenderung,mittelWert,wandwert,vorherigerWert,auffaellig,fehlend,zuCsv,ausCsv,zusammen};
+const K={UMSTAENDE,bemerkungTeile,bemerkungBauen,ablauf,GRENZEN,grenzen,status,PUNKTE,HOEHEN,key,alleKeys,fmt,neuerStand,parseZahl,ausDiktat,stempel,sortiert,istVorher,ausgangswert,veraenderung,mittelAenderung,mittelWert,wandwert,vorherigerWert,auffaellig,fehlend,zuCsv,ausCsv,zusammen};
 if(typeof module!=='undefined') module.exports=K; else window.K=K;
 })();

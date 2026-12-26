@@ -96,6 +96,17 @@ function messen(){
   $('#ende').onclick=()=>{aktiv=null;zeichne(true);};
   beiPunkt(p=>{punkt=p;zeichne(true);});
 }
+// Bemerkung zur Runde: Wörter antippen, dazu freier Text.
+function bemerkungFeld(wert){
+  const t=K.bemerkungTeile(wert);
+  return `<label for="notiz">Bemerkung (Wetter, Heizung …)</label><div class="reihe merk">${K.UMSTAENDE.map(w=>`<button type="button" data-wort="${w}" aria-pressed="${t.woerter.includes(w)}">${w}</button>`).join('')}</div>
+    <input id="notiz" type="text" value="${esc(t.text)}" placeholder="eigener Text">`;
+}
+function bemerkungBinden(speichern){
+  const wert=()=>K.bemerkungBauen([...main.querySelectorAll('[data-wort][aria-pressed=true]')].map(b=>b.dataset.wort),$('#notiz').value);
+  main.querySelectorAll('[data-wort]').forEach(b=>b.onclick=()=>{b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');speichern(wert());});
+  $('#notiz').oninput=()=>speichern(wert());
+}
 function start(){
   const jetzt=new Date(), z=n=>String(n).padStart(2,'0');
   const letzte=K.sortiert(stand.runden).pop()||{};
@@ -107,11 +118,14 @@ function start(){
     ${f('temp','Raumtemperatur in °C','','text','inputmode="decimal"')}
     ${f('rf','Relative Luftfeuchte in %','','text','inputmode="decimal"')}
     ${f('geraet','Messgerät',letzte.geraet||'DURFICST WM700B')}
+    ${bemerkungFeld('')}
     <div class="reihe"><button class="haupt">Messung beginnen</button></div></form>
     <div class="karte"><h2>Vorhandene Runden</h2>${alte||'<p>Noch keine. Unter „Daten“ kannst du eine Datei einlesen.</p>'}</div></div>`;
+  let bemerkung='';
+  bemerkungBinden(b=>{bemerkung=b;});
   $('#neu').onsubmit=e=>{
     e.preventDefault();
-    const r={datum:$('#datum').value,zeit:$('#zeit').value,temp:$('#temp').value.trim(),rf:$('#rf').value.trim(),geraet:$('#geraet').value.trim(),modus:'',werte:{}};
+    const r={datum:$('#datum').value,zeit:$('#zeit').value,temp:$('#temp').value.trim(),rf:$('#rf').value.trim(),geraet:$('#geraet').value.trim(),modus:'',bemerkung,werte:{}};
     if(!stand.runden.some(x=>K.stempel(x)===K.stempel(r))) stand.runden.push(r);
     aktiv=K.stempel(r);punkt=1;sichern();
     if(navigator.storage&&navigator.storage.persist) navigator.storage.persist();
@@ -125,9 +139,11 @@ function fertig(r){
   const f=K.fehlend(stand,r);
   main.innerHTML=`<div class="karte"><h1>Runde ${name(r)}</h1>
     ${f.length?`<p class="gestiegen">Es fehlen ${f.length} Werte:</p><div class="reihe">${[...new Set(f.map(k=>k.split('-')[0]))].map(p=>`<button data-p="${p}">Punkt ${p}</button>`).join('')}</div>`:'<p>Alles eingetragen.</p>'}
+    ${bemerkungFeld(r.bemerkung)}
     <p>Jetzt sichern: Schick dir die Datei selbst zu.</p>
     <div class="reihe"><button id="send" class="haupt">Senden / Sichern</button><button id="aus">Zur Auswertung</button><button id="zur">Zurück</button></div></div>`;
   main.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{punkt=Number(b.dataset.p);zeichne(true);});
+  bemerkungBinden(b=>{r.bemerkung=b;sichern();});
   $('#send').onclick=senden;
   $('#zur').onclick=()=>{punkt=K.PUNKTE;zeichne(true);};
   $('#aus').onclick=()=>{wahl.runde=aktiv;ansicht='auswerten';zeichne(true);};
@@ -214,7 +230,7 @@ function auswerten(){
   const klima=[['Luft','rf'],['°C','temp']].map(([n,feld])=>({name:n,werte:runden.map(q=>{const z=K.parseZahl(q[feld]??'');return z.ok?z.wert:null;})}));
   const klimaKarte=klima.some(x=>x.werte.some(v=>v!==null))?`<div class="karte"><h2>Raumklima über die Zeit</h2>${kurven(klima,runden,'Luftfeuchte in % und Raumtemperatur in °C')}</div>`:'';
   main.innerHTML=`<div class="reihe"><button id="bericht">Bericht zum Drucken</button></div><label for="r">Runde</label><select id="r">${runden.map(x=>`<option value="${K.stempel(x)}" ${x===r?'selected':''}>${name(x)}</option>`).join('')}</select>
-    <p>Raum: ${esc(r.temp||'–')} °C, Luftfeuchte ${esc(r.rf||'–')} %</p>
+    <p>Raum: ${esc(r.temp||'–')} °C, Luftfeuchte ${esc(r.rf||'–')} %${r.bemerkung?'<br>Bemerkung: '+esc(r.bemerkung):''}</p>
     <div class="zwei"><div class="links"><div class="karte"><div class="reihe hoehen">${K.HOEHEN.map(x=>`<button data-h="${x}" aria-pressed="${x===h}">${x} cm</button>`).join('')}</div>${planSvg(marke)}</div>
     <div class="karte raumkarte"><h2>3D-Ansicht der Räume</h2><div id="raum"></div><p class="leise">Schematisch (2 m hoch, Länge und Breite geschätzt). Farben wie beim Wandschnitt. Schraffiert = aus Nachbarwerten geschätzt, kein Messwert. Grau = nicht gemessen.</p></div></div>
     <div><div class="karte">${wandschnitt(r)}</div><div class="karte">${summe}</div>

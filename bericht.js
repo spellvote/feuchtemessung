@@ -31,8 +31,8 @@ function html(K,s,heute){
     if(!w) return '<td>aus</td>';
     return `<td>${jetzt?zeige(w.alt)+' → '+zeige(w.neu)+(w.a?' '+PFEIL[w.a.klasse]:''):zeige(w.alt)}</td>`;}).join('')}</tr>`).join('')}</table>`;
 
-  o+=`<h2>Messrunden</h2><table><tr><th>Datum</th><th>Uhrzeit</th><th>Raum °C</th><th>Luft %</th><th>Gerät</th></tr>${runden.map(r=>
-    `<tr><td>${de(r.datum)}</td><td>${esc(r.zeit)}</td><td>${esc(r.temp||'–')}</td><td>${esc(r.rf||'–')}</td><td>${esc(r.geraet||'–')}</td></tr>`).join('')}</table>`;
+  o+=`<h2>Messrunden</h2><table><tr><th>Datum</th><th>Uhrzeit</th><th>Raum °C</th><th>Luft %</th><th>Gerät</th><th>Bemerkung</th></tr>${runden.map(r=>
+    `<tr><td>${de(r.datum)}</td><td>${esc(r.zeit)}</td><td>${esc(r.temp||'–')}</td><td>${esc(r.rf||'–')}</td><td>${esc(r.geraet||'–')}</td><td class="bem">${esc(r.bemerkung||'–')}</td></tr>`).join('')}</table>`;
 
   const g=K.grenzen(s);
   return o+`<p>Grenzwerte für ${esc(g.name)}: trocken unter ${g.trocken}, nass ${g.rotAb?'ab '+g.rotAb:'über '+g.nass}. „aus“ = Feld nicht messbar, „–“ = nicht gemessen.<br>Eigene Messung mit Handgerät, Richtwerte, kein Gutachten.</p>`;
