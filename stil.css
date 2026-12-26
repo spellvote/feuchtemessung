@@ -46,3 +46,4 @@ svg.raum{width:100%;height:auto;touch-action:pan-y;cursor:grab}
 .zwei>*{min-width:0}
 @media(prefers-reduced-motion:no-preference){svg.raum polygon{transition:fill 1s,stroke 1s}}
 @media(min-width:760px){svg.raum{max-height:340px;margin:auto}#raum button{min-height:0;padding:6px}}
+#raum .haken{display:flex;gap:10px;align-items:center;margin-top:8px}#raum .haken input{width:24px;height:24px;flex:none;margin:0}
